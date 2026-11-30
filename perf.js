@@ -227,7 +227,8 @@ function pfTileBottom(m){
     const left = m.tgt === null ? null : m.cur - m.tgt;
     return row('목표까지', left === null ? '-' : left > 0 ? `<span class="bd">${pfNm(left, 2)}%p 초과</span>` : `<span class="gd">${pfNm(-left, 2)}%p 이내</span>`) + row('전년말', m.dYear ? `${pfNm(m.dYear.base, 2)}%` : '-');
   }
-  return row('유동자산', lqM(m.curRow.asset)) + row('유동부채', lqM(m.curRow.debt));
+  const gap = Number(m.curRow.asset) - Number(m.curRow.debt);   // 유동성 GAP = 유동자산 − 유동부채 (음수는 △)
+  return row('유동자산', lqM(m.curRow.asset)) + row('유동부채', lqM(m.curRow.debt)) + row('유동성 GAP', `<span class="${gap >= 0 ? 'gd' : 'bd'}">${gap < 0 ? '△' : ''}${lqM(Math.abs(gap))}</span>`);
 }
 function pfTile(m, sel, adm){
   const st = pfStatus(m), c = m.color;
