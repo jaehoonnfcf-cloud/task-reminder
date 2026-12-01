@@ -145,7 +145,8 @@ function renderLiq(live){
   const st = lmState(), p = lmP || { ...LM_DEF }, adm = canPerf(), sim = lmSim(st, p), admin = isAdmin();
   const cur = lmLast(st.points), rows = sim ? sim.rows.filter(r => !r.past) : [];
   const upload = `<div class="lmc"><h3>자료 올리기 <small>${adm ? 'ALM 엑셀을 올리면 숫자만 저장돼요 · 일별 규제유동성비율 보고서는 현황판에도 자동 반영' : '관리자가 올린 자료 기준'}</small></h3>
-    ${adm ? `<div class="lmdrop" id="lmDrop">ALM 엑셀 또는 계좌 목록(엑셀·CSV)을 끌어다 놓거나 <b>여기를 눌러 선택</b><br><span class="lmsub">일별 규제유동성비율 보고서 · 일별 현금흐름분석(규제유동성) · 현금흐름분석(규제유동성) 월 · 규제유동성비율 보고서 월 · <b>수신 계좌 목록 · 대출 계좌 목록</b></span></div><input type="file" id="lmFile" multiple accept=".xlsx,.csv" hidden />` : ''}
+    ${adm ? `<div class="lmdrop" id="lmDrop">ALM 엑셀 또는 계좌 목록(엑셀·CSV)을 끌어다 놓거나 <b>여기를 눌러 선택</b><br><span class="lmsub">일별 규제유동성비율 보고서 · 일별 현금흐름분석(규제유동성) · 현금흐름분석(규제유동성) 월 · 규제유동성비율 보고서 월 · <b>수신 계좌 목록 · 대출 계좌 목록</b></span></div><input type="file" id="lmFile" multiple accept=".xlsx,.xlsm,.xls,.csv" hidden />` : ''}
+    ${lmUpHtml()}
     <div class="lmtw" style="margin-top:10px">${lmStatusTable(st, sim, adm)}</div>
     ${lmMsg ? `<div class="lmnote">${esc(lmMsg)}</div>` : ''}</div>`;
   if (!cur && !st.base && !st.book){
@@ -372,24 +373,34 @@ function lmLoadXlsx(){
   if (typeof XLSX !== 'undefined') return Promise.resolve();
   return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'vendor/xlsx.full.min.js'; s.onload = res; s.onerror = () => rej(new Error('엑셀 읽기 모듈을 불러오지 못했어요')); document.head.appendChild(s); });
 }
+const lmNorm = (v) => String(v ?? '').replace(/\s/g, '');
 function lmParseBook(wb){
-  if (wb.SheetNames.length < 2) throw new Error('ALM 보고서 형식이 아니에요');
+  if (wb.SheetNames.length < 2) throw new Error(`ALM 보고서 형식이 아니에요(시트 ${wb.SheetNames.length}개: ${wb.SheetNames.join(', ') || '없음'} · 첫 시트에 보고서 제목·기준일, 둘째 시트에 표가 있어야 해요)`);
   const s1 = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: null }), s2 = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[1]], { header: 1, defval: null });
-  const title = String((s1[0] || [])[0] || '').replace(/\s/g, ''), head = s2[0] || [], iTot = head.indexOf('합계');
-  const find = (n) => s2.find(r => r && (r[4] === n || r[3] === n || r[2] === n));
-  const dm = String((s1[2] || [])[0] || '').match(/(\d{4})-(\d{2})(?:-(\d{2}))?/); if (!dm) throw new Error('기준일을 찾지 못했어요');
+  const title = lmNorm((s1[0] || [])[0]), head = (s2[0] || []).map(lmNorm), iTot = head.indexOf('합계');
+  const find = (n) => { const k = lmNorm(n); return s2.find(r => r && [r[2], r[3], r[4]].some(c => lmNorm(c) === k)); };
+  const DRE = /(\d{4})-(\d{2})(?:-(\d{2}))?/, DRE2 = /(\d{4})\s*[.\/년-]\s*(\d{1,2})(?:\s*[.\/월-]\s*(\d{1,2}))?/;
+  let dm = String((s1[2] || [])[0] || '').match(DRE);
+  if (!dm){ outer: for (const r of s1.slice(0, 8)) for (const c of (r || [])){ const m = String(c ?? '').match(DRE2); if (m){ dm = [m[0], m[1], m[2].padStart(2, '0'), m[3] ? m[3].padStart(2, '0') : undefined]; break outer; } } }   // 3번째 줄에 없으면 위쪽 8줄을 훑어 찾는다
+  if (!dm) throw new Error(`기준일을 찾지 못했어요(보고서 제목: ${title || '없음'})`);
   const eom = `${dm[1]}-${dm[2]}-${String(new Date(+dm[1], +dm[2], 0).getDate()).padStart(2, '0')}`, day = dm[3] ? `${dm[1]}-${dm[2]}-${dm[3]}` : null;
-  if (title === '일별규제유동성비율보고서' || title === '규제유동성비율보고서'){
-    const ci = head.findIndex((h, i) => i >= 9 && (h === '기준일' || h === '기준월')), v = (n) => { const r = find(n); return r ? lmNum(r[ci]) : 0; };
+  const isCf = title.includes('현금흐름'), isRatio = !isCf && title.includes('규제유동성비율');   // 제목이 '(월말)' 같은 꼬리말이 붙어도 읽는다
+  if (isRatio){
+    let ci = head.findIndex((h, i) => i >= 9 && (h === '기준일' || h === '기준월'));
+    if (ci < 0) ci = head.findIndex((h, i) => i >= 3 && /^기준(일|월|일자)?$/.test(h));   // 열 위치가 달라진 경우
+    if (ci < 0) throw new Error(`'기준일' 열을 찾지 못했어요(헤더: ${head.slice(0, 16).join(' | ')})`);
+    const v = (n) => { const r = find(n); return r ? lmNum(r[ci]) : 0; };
     const data = { A: v('자산 합계(A)'), B: v('부채 합계(B)'), liquid: v('현금및예치금 소계'), demand: v('요구불예수금'), sav: v('저축성예수금'), loan: v('상호금융대출금') };
-    if (!(data.B > 0)) throw new Error('부채 합계를 읽지 못했어요');
+    if (!(data.B > 0)) throw new Error(`부채 합계를 읽지 못했어요('부채 합계(B)' 행 ${find('부채 합계(B)') ? '있음·값 0' : '없음'}, 기준열 ${ci + 1}번째 '${head[ci]}')`);
     return { kind: day ? 'daily_ratio' : 'monthly_ratio', base_date: day || eom, data };
   }
-  if (title.startsWith('일별현금흐름분석')){
+  if (isCf && title.startsWith('일별')){
     const i1 = head.indexOf('1일이내'), row = (n) => { const r = find(n); return r ? r.slice(i1, i1 + 31).map(lmNum) : []; };
+    if (i1 < 0) throw new Error(`일별 구간('1일이내')을 찾지 못했어요(헤더: ${head.slice(0, 16).join(' | ')})`);
+    if (!day) throw new Error('일별 현금흐름의 기준일(일)을 찾지 못했어요');
     return { kind: 'daily_cf', base_date: day, data: { sav: lmNum((find('저축성예수금') || [])[iTot]), dep: row('저축성예수금'), loan: row('상호금융대출금') } };
   }
-  if (title.startsWith('현금흐름분석')){
+  if (isCf){
     const i1 = head.indexOf('1개월이내'), g = (n, c) => { const r = find(n), i = head.indexOf(c); return r && i >= 0 ? lmNum(r[i]) : 0; }, mrow = (n) => { const r = find(n); return r ? r.slice(i1, i1 + 12).map(lmNum) : []; };
     if (i1 < 0) throw new Error('월별 구간(1개월이내~)을 찾지 못했어요');
     return { kind: 'monthly_cf', base_date: eom, data: { liquid: g('현금및예치금 소계', '1개월이내'), demand: mrow('요구불예수금').slice(0, 3).reduce((a, c) => a + c, 0), savTotal: g('저축성예수금', '합계'),
@@ -464,26 +475,45 @@ function lmParseList(wb){   // 계좌 목록이면 집계해서 돌려주고, �
   }
   return null;
 }
+// 올린 결과는 알림창·토스트로 사라지지 않게 화면에 남기고(브라우저에도 최근 20건 저장), 일별 현금흐름만 올라가고 비율 보고서가 빠진 날짜를 알려준다
+let lmUpLog = (() => { try { return JSON.parse(localStorage.getItem('lmUpLog') || '[]'); } catch (e) { return []; } })();
+function lmUpPush(e){ lmUpLog.unshift(e); lmUpLog = lmUpLog.slice(0, 20); try { localStorage.setItem('lmUpLog', JSON.stringify(lmUpLog)); } catch (e2) {} }
+function lmUpHtml(){
+  const L = lmUpLog[0], miss = lmMissRatio();
+  let h = '';
+  if (miss.length) h += `<div class="lmnote" style="margin-top:10px">⚠ <b>${miss.map(d => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`).join(', ')}</b> 일별 규제유동성비율 보고서가 없어요. 일별 현금흐름분석만 올라가 있으면 <b>현황판(규제유동성비율)에는 반영되지 않아요.</b> “일별 규제유동성비율 보고서” 파일을 올려 주세요.</div>`;
+  if (L){ const t = new Date(L.at); h += `<div class="lmsub" style="margin-top:10px"><b>마지막으로 올린 결과</b> (${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}, 파일 ${L.n}개)</div><ul class="lmtodo" style="margin-top:4px">${L.ok.map(x => `<li><span class="k" style="background:var(--green-soft);color:var(--green)">✓</span><span>${esc(x)}</span></li>`).join('')}${L.bad.map(x => `<li><span class="k" style="background:var(--danger-soft);color:var(--danger)">!</span><span>${esc(x)}</span></li>`).join('')}</ul>`; }
+  return h;
+}
+function lmMissRatio(){   // 최근 10일 안의 일별 현금흐름 중 같은 날짜 비율 보고서(일·월)가 없는 날짜
+  const today = kstToday(), has = new Set(lmReports.filter(r => r.kind === 'daily_ratio' || r.kind === 'monthly_ratio').map(r => r.base_date).concat(lmLiqRows.map(r => r.base_date)));
+  return [...new Set(lmReports.filter(r => r.kind === 'daily_cf').map(r => r.base_date))].filter(d => !has.has(d) && Math.abs(Date.parse(today) - Date.parse(d)) / 864e5 <= 10).sort();
+}
 async function lmUpload(files){
   if (!canPerf()) return toast('자료 올리기는 관리자 또는 실적입력 담당자만 할 수 있어요');
-  files = files.filter(f => /\.(xlsx|csv)$/i.test(f.name)); if (!files.length) return toast('엑셀(.xlsx) 또는 CSV 파일을 올려주세요');
+  const all = files, isX = (f) => /\.(xlsx|xlsm|xls|csv)$/i.test(f.name); files = all.filter(isX);
+  const skipped = all.filter(f => !isX(f)).map(f => `${f.name}: 엑셀(.xlsx·.xls) 또는 CSV 파일이 아니라 건너뛰었어요`);
+  if (!files.length){ lmUpPush({ at: Date.now(), n: all.length, ok: [], bad: skipped }); renderLiq(); return toast('엑셀(.xlsx) 또는 CSV 파일을 올려주세요'); }
   try { await lmLoadXlsx(); } catch (e) { return alert(e.message); }
-  const ok = [], bad = [];
+  const ok = [], bad = skipped.slice();
   for (const f of files){
     try {
       const wb = await lmReadFile(f), rep = lmParseList(wb) || lmParseBook(wb);
       if (rep.skip){ bad.push(`${f.name}: 쓰지 않는 보고서(${rep.skip})`); continue; }
       const { error } = await sb.from('liq_reports').upsert({ ...rep, uploaded_by: me, updated_at: new Date().toISOString() }, { onConflict: 'kind,base_date' });
       if (error) throw new Error(error.message);
+      let note = '';
       if (rep.kind === 'daily_ratio' || rep.kind === 'monthly_ratio'){   // 현황판 규제유동성비율 카드에도 같은 값이 들어가도록
         const e2 = await sb.from('perf_liq').upsert({ base_date: rep.base_date, asset: Math.round(rep.data.A), debt: Math.round(rep.data.B), entered_by: me, updated_at: new Date().toISOString() }, { onConflict: 'base_date' });
-        if (e2.error) bad.push(`${f.name}: 현황판 값 저장 실패(${e2.error.message})`);
+        if (e2.error) bad.push(`${f.name}: 현황판 값 저장 실패(${e2.error.message})`); else note = ' · 현황판 반영';
       }
-      ok.push(`${LM_KIND[rep.kind]} ${rep.base_date}`);
-    } catch (e) { bad.push(`${f.name}: ${e.message}`); }
+      ok.push(`${LM_KIND[rep.kind]} ${rep.base_date} (${f.name})${note}`);
+    } catch (e) { console.warn('[유동성 업로드 실패]', f.name, e); bad.push(`${f.name}: ${e.message}`); }
   }
+  lmUpPush({ at: Date.now(), n: all.length, ok, bad });
   await loadLiq();
-  if (ok.length) toast(`올렸어요: ${ok.join(', ')}`);
+  renderLiq();
+  if (ok.length) toast(`올렸어요: ${ok.length}건`);
   if (typeof loadPerf === 'function') loadPerf();   // 현황판 규제유동성비율 카드도 바로 새 값으로
   if (bad.length) alert('일부 파일은 반영하지 못했어요.\n\n' + bad.join('\n'));
 }
