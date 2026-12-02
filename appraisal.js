@@ -924,8 +924,8 @@ function apFaxPage(c, firm, purpose){
   const chunks = []; for (let k = 0; k < rows.length; k += AP_FAX_ROWS) chunks.push(rows.slice(k, k + AP_FAX_ROWS));
   if (!chunks.length) chunks.push([]);
   const total = chunks.length, logo = new URL('logo-sj.png', location.href).href;
-  const to = firm ? `<table class="to"><tr><th rowspan="2">수 신</th><th>평가법인명</th><th>연락처</th><th>팩 스</th></tr>
-    <tr><td><b>${esc(firm.full_name || firm.name)}</b> 귀중</td><td class="c">${esc(firm.phone || '')}</td><td class="c">${esc(firm.fax || '')}</td></tr></table>` : '';
+  const tel = [firm && firm.phone ? `연락처 ${esc(firm.phone)}` : '', firm && firm.fax ? `팩스 ${esc(firm.fax)}` : ''].filter(Boolean).join('<i>|</i>');
+  const to = firm ? `<div class="to"><span class="tk">수 신</span><div><div class="tn"><b>${esc(firm.full_name || firm.name)}</b> 귀중</div>${tel ? `<div class="tt">${tel}</div>` : ''}</div></div>` : '';
   return chunks.map((chunk, pi) => {
     const last = pi === total - 1;
     const body = chunk.map((r, i) => `<tr><td class="c">${esc(r.sym)}</td><td>${esc(r.addr)}</td><td class="c">${esc(r.jimok)}</td><td class="r">${r.area === null || r.area === undefined ? '' : apFmt2(r.area)}</td><td class="c">${esc(r.note)}</td></tr>`).join('');
@@ -994,7 +994,7 @@ $('apFaxPanel').addEventListener('click', async (e) => {
   @page{size:A4;margin:16mm 14mm}*{box-sizing:border-box}body{font-family:${AP_FONT};color:#000;font-size:14px;margin:0}
   .page{page-break-after:always}.page:last-child{page-break-after:auto}
   .hd{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:14px}h1{font-size:30px;margin:0;display:inline-block;border-bottom:3px solid #000;padding-bottom:2px;letter-spacing:1px}.logo{height:46px;width:auto}
-  table.to{width:100%;border-collapse:collapse;margin:2px 0 14px;font-size:15px}table.to th,table.to td{border:1px solid #000;padding:5px 8px}table.to th{font-weight:700;text-align:center;background:#fff}table.to tr:first-child th:first-child{width:9%;border-bottom:1px solid #000}table.to tr:first-child th:nth-child(3),table.to tr:first-child th:nth-child(4){width:24%}
+  .to{display:flex;gap:22px;align-items:baseline;margin:4px 0 14px;padding-bottom:10px;border-bottom:1px solid #000}.to .tk{font-size:15px;font-weight:700;width:4em;white-space:nowrap;text-align:justify;text-align-last:justify;flex:0 0 auto}.to .tn{font-size:17px}.to .tt{font-size:14px;color:#222;margin-top:3px}.to .tt i{font-style:normal;color:#999;margin:0 10px}
   table.info{border-collapse:collapse;margin-bottom:16px}table.info th{text-align:left;font-weight:700;padding:3px 22px 3px 0;white-space:nowrap;font-size:15px}table.info th span{display:block;width:4em;white-space:nowrap}table.info th span.l3{letter-spacing:.3334em}table.info td{padding:3px 0;font-size:15px}
   table.items{width:100%;border-collapse:collapse}table.items th,table.items td{border:1px solid #000;padding:4px 8px;white-space:nowrap}table.items td:nth-child(2){white-space:normal}
   table.items th{background:#fff;font-weight:700;text-align:center;border-bottom:2px solid #000}.c{text-align:center}.r{text-align:right}tr{page-break-inside:avoid}
