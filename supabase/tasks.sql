@@ -997,3 +997,8 @@ alter table public.debt_cases
 alter table public.debt_cases add column if not exists fss_since date;
 -- 상환기일(만기일): 금감원연체일 추정에 사용 (차기 납입일과 만기일의 영업일 익일 중 빠른 날). 만기가 먼저면 기한이익상실 대상 아님
 alter table public.debt_cases add column if not exists maturity_date date;
+
+-- 추가충당 예정액: 요주의 전환 시 추가분(prov_caution), 고정이하 전환 시 요주의 대비 추가분(prov_fixed). 화면에 고정이하는 누적(합계)으로 표시
+alter table public.debt_cases
+  add column if not exists prov_caution bigint check (prov_caution is null or prov_caution >= 0),
+  add column if not exists prov_fixed bigint check (prov_fixed is null or prov_fixed >= 0);

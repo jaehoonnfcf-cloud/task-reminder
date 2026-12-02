@@ -156,12 +156,21 @@ function dbOverdueHtml(c){
   return `${dbDaysTag(c)}<div class="dbl"><span>내부연체</span>${c.overdue_since ? `<b>${esc(dbShortDate(c.overdue_since))}</b>` : '<em>미입력</em>'}</div>${c.fss_since ? `<div class="dbl"><span>금감원연체</span><b>${esc(dbShortDate(c.fss_since))}</b></div>` : ''}<div class="dbl ${dbOtherEarly(c) ? 'early' : ''}"><span>타행연체</span>${c.other_bank_since ? `<b>${esc(dbShortDate(c.other_bank_since))}</b>` : '<em>없음</em>'}</div>${dbAccelHtml(c)}`;
 }
 const dbSpDays = (c) => c.special_date ? -dbDiff(c.special_date) : null;
+// 추가충당 예정액: 요주의 전환 시 추가분 / 고정이하 전환 시 추가분(요주의 대비). 고정이하 카드에는 누적(합계)을 보여준다
+const dbMil = (n) => { const v = Math.round(Number(n) / 1e5) / 10; return `${v.toLocaleString('ko-KR', { maximumFractionDigits: 1 })}백만`; };
+const dbHasProv = (c) => c.prov_caution !== null && c.prov_caution !== undefined || c.prov_fixed !== null && c.prov_fixed !== undefined;
+function dbProvHtml(c, k){
+  if (!dbHasProv(c)) return '';
+  const pc = Number(c.prov_caution || 0), pf = Number(c.prov_fixed || 0);
+  if (k === 'caution') return c.prov_caution === null || c.prov_caution === undefined ? '' : `<span class="pv">충당 +${esc(dbMil(pc))}</span>`;
+  return `<span class="pv">${pc && pf ? `<span>+${esc(dbMil(pf))}</span> ` : ''}<span>누적 <em>${esc(dbMil(pc + pf))}</em></span></span>`;
+}
 function dbMileHtml(c, big){
   if (dbSpecial(c)) return `<div class="dbsp ${big ? 'big' : ''}"><span class="l">특수채권편입일자</span><b>${c.special_date ? esc(c.special_date) : '<span class="muted">미입력</span>'}</b>${c.special_date && dbSpDays(c) >= 0 ? `<span class="bd">편입 ${dbSpDays(c).toLocaleString('ko-KR')}일 경과</span>` : ''}</div>`;
   return `<div class="dbms ${big ? 'big' : ''}">${dbMiles(c).map(m => {
     const st = m.st, na = m.k === 'caution' && dbNoCaution(c), state = !st ? 'none' : m.nx ? 'nx' : st.d >= 0 ? 'fut' : 'past';
     const badge = !st ? (na ? '해당없음' : '미정') : st.d > 0 ? `D-${st.d}` : st.d === 0 ? '오늘' : `${-st.d}일 경과`;
-    return `<div class="dbm ${state}" style="--mc:${m.col};--mb:${m.bg}"><span class="l">${m.label}${st && st.d >= 0 ? ' <i>예정</i>' : ''}</span><b>${st ? esc(dbShortDate(m.date)) : '-'}</b><span class="bd">${esc(badge)}</span></div>`;
+    return `<div class="dbm ${state}" style="--mc:${m.col};--mb:${m.bg}"><span class="l">${m.label}${st && st.d >= 0 ? ' <i>예정</i>' : ''}</span><b>${st ? esc(dbShortDate(m.date)) : '-'}</b><span class="bd">${esc(badge)}</span>${dbProvHtml(c, m.k)}</div>`;
   }).join('')}</div>`;
 }
 function dbNextMsg(c){
@@ -228,6 +237,8 @@ function dbNext(c){
   .dbm.none{ border-style:dashed; background:transparent; } .dbm.none b{ color:var(--muted); font-weight:600; }
   .dbm.fut .bd{ color:var(--mc); } .dbm.nx{ background:var(--mb); border-color:var(--mc); } .dbm.nx .bd{ color:var(--mc); font-size:12.5px; font-weight:800; }
   .dbm.past{ background:#f6f7fb; } .dbm.past b{ color:#5a6172; } .dbm.past .bd{ color:#5a6172; }
+  .dbm .pv{ margin-top:3px; padding-top:3px; border-top:1px dashed color-mix(in srgb, var(--mc) 35%, transparent); font-size:11.5px; font-weight:700; color:#5a6172; display:flex; flex-wrap:wrap; gap:0 6px; } .dbm .pv > span{ white-space:nowrap; } .dbm .pv em{ font-style:normal; font-weight:800; color:var(--mc); }
+  .dbms.big .dbm .pv{ font-size:13px; }
   .dbms.big{ gap:10px; } .dbms.big .dbm{ padding:10px 12px 11px; border-radius:16px; } .dbms.big .dbm b{ font-size:18px; } .dbms.big .dbm .l{ font-size:12.5px; } .dbms.big .dbm .bd{ font-size:13px; }
   .dbcur{ display:flex; align-items:center; gap:8px 14px; flex-wrap:wrap; margin-top:14px; } .dbcur .k{ font-size:12px; color:var(--muted); font-weight:600; } .dbcur .dbcls{ font-size:15px; padding:4px 14px; margin:0; }
   .dbnm{ font-size:13.5px; color:#44546f; } .dbnm b{ color:var(--ink); } .dbnm .soon,.dbnm .today{ color:var(--warn); } .dbnm.bad{ color:#d93b2b; font-weight:800; } .dbnm.mu{ color:var(--muted); }
@@ -240,6 +251,13 @@ function dbNext(c){
   .dbnx{ font-size:13.5px; font-weight:700; line-height:1.4; } .dbnx small{ display:block; font-size:12px; font-weight:500; color:var(--muted); }
   .dbnx.over{ color:var(--danger); } .dbnx.today{ color:var(--warn); } .dbnx.soon{ color:var(--accent); } .dbnx.none{ color:var(--muted); font-weight:600; }
   .dbPanel{ max-width:760px !important; }
+  /* 넓은 화면: 채권 상세를 공통업무 상세처럼 오른쪽 서랍으로 (목록은 그대로 보이고 클릭한 행은 강조) */
+  @media (min-width:1200px){
+    body.db-dock #dbDetailOv{ position:fixed; inset:auto; top:20px; right:20px; bottom:20px; width:480px; padding:0; background:transparent; overflow:visible; z-index:50; }
+    body.db-dock #dbDetailOv .panel{ max-width:none !important; width:100%; height:100%; margin:0; overflow-y:auto; border-radius:26px; padding:24px 22px; box-shadow:0 16px 50px rgba(60,45,20,.25); border:1px solid #e9e3d6; }
+    body.db-dock #dbFormOv{ z-index:60 !important; }
+  }
+  .dbrow.sel{ box-shadow:0 0 0 2px #ecc57a, var(--sh); }
   .dbinfo{ margin-top:14px; display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px 18px; }
   .dbinfo .k{ font-size:12px; color:var(--muted); font-weight:600; } .dbinfo .v{ font-size:15px; font-weight:600; margin-top:2px; word-break:break-word; }
   .dbsec{ margin-top:20px; background:var(--field); border-radius:16px; padding:14px 16px; }
@@ -386,7 +404,7 @@ function renderDebtMain(){
 }
 function dbRowHtml(c){
   const lg = dbLogs(c)[0], nx = dbNext(c);
-  return `<div class="dbrow ${c.status === '종결' ? 'closed' : ''}" data-db="${c.id}">
+  return `<div class="dbrow ${c.status === '종결' ? 'closed' : ''} ${c.id === debtOpenId ? 'sel' : ''}" data-db="${c.id}">
     <div><div class="tt"><span class="chip sc-${esc(c.scope)}">${esc(c.scope)}</span> ${esc(c.debtor_name)}${dbClassChip(c)}</div><div class="dbpr">${c.principal === null ? '<span class="muted">원금 -</span>' : dbWon(c.principal)}</div><div class="ts">담당 ${esc(c.assignee_email ? nameOf(c.assignee_email) : '-')}</div></div>
     <div>${dbOverdueHtml(c)}</div>
     <div>${dbMileHtml(c)}</div>
@@ -411,8 +429,12 @@ async function dbAfterLogChange(caseId){
   }
   await loadDebt();
 }
-function dbOpenDetail(id){ debtOpenId = id; dbLogEdit = null; renderDbDetail(); $('dbDetailOv').style.display = 'block'; document.body.style.overflow = 'hidden'; }
-function dbCloseDetail(){ debtOpenId = null; dbLogEdit = null; $('dbDetailOv').style.display = 'none'; document.body.style.overflow = $('dbFormOv').style.display === 'block' ? 'hidden' : ''; }
+const dbDockOn = () => window.matchMedia('(min-width:1200px)').matches;
+const dbMarkSel = () => document.querySelectorAll('#dbList .dbrow').forEach(r => r.classList.toggle('sel', +r.dataset.db === debtOpenId));
+function dbOpenDetail(id){ debtOpenId = id; dbLogEdit = null; renderDbDetail(); $('dbDetailOv').style.display = 'block'; const d = dbDockOn(); document.body.classList.toggle('db-dock', d); document.body.style.overflow = d ? '' : 'hidden'; dbMarkSel(); if (d) $('dbDetailPanel').scrollTop = 0; }
+function dbCloseDetail(){ debtOpenId = null; dbLogEdit = null; $('dbDetailOv').style.display = 'none'; document.body.classList.remove('db-dock'); document.body.style.overflow = $('dbFormOv').style.display === 'block' ? 'hidden' : ''; dbMarkSel(); }
+window.addEventListener('resize', () => { if (debtOpenId != null && $('dbDetailOv') && $('dbDetailOv').style.display === 'block'){ const d = dbDockOn(); document.body.classList.toggle('db-dock', d); document.body.style.overflow = d || $('dbFormOv').style.display !== 'block' ? (d ? '' : 'hidden') : 'hidden'; } });
+document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || !$('dbDetailOv') || $('dbDetailOv').style.display !== 'block' || $('dbFormOv').style.display === 'block') return; dbCloseDetail(); });
 function renderDbDetail(){
   const c = dbFind(debtOpenId);
   if (!c){ if (debtOpenId) dbCloseDetail(); return; }
@@ -562,6 +584,8 @@ function dbOpenForm(id){
     <div class="dbfs"><div class="t">🏷 건전성 분류 <span class="muted" style="font-weight:400">(분류일은 미래 날짜 = 예정일)</span></div>
       <div class="row"><div><label>현재 자산건전성</label><select id="dfCls"><option value="">(미분류)</option>${DB_CLASSES.map(k => `<option>${k}</option>`).join('')}</select></div><div></div></div>
       <div class="row"><div><label>요주의 분류일 <span class="muted" style="font-weight:400">(예정)</span></label><input id="dfCau" type="date" /></div><div><label>고정이하 분류일 <span class="muted" style="font-weight:400">(예정)</span></label><input id="dfFix" type="date" /></div></div>
+      <div class="row"><div><label>요주의 전환 시 추가충당 <span class="muted" style="font-weight:400">(원)</span></label><input id="dfPc" inputmode="numeric" placeholder="예: 10,000,000" /></div><div><label>고정이하 전환 시 추가충당 <span class="muted" style="font-weight:400">(요주의 대비 추가분)</span></label><input id="dfPf" inputmode="numeric" placeholder="예: 40,000,000" /></div></div>
+      <div class="hint" id="dfProvHint">현재(정상) 대비 추가로 쌓아야 할 충당금이에요. 고정이하는 요주의에서 더 쌓는 금액만 넣으면 누적이 자동으로 합쳐져요.</div>
       <button type="button" class="btn small" id="dfAuto" style="margin-top:10px">⚡ 대출 조건·연체기준일로 자동 계산</button>
       <div class="hint">내부연체기준일(최초 연체기산일)부터 1개월 요주의·3개월 고정이하로 채우되 금감원연체일 전에는 하향하지 않고(3개월납은 바로 고정이하), 각각 그 달 말일로 잡고, 타행연체일자가 있으면 +3개월(신용정보 등록)과 비교해 빠른 날로 고정이하를 잡아요. 분류일은 그 달 말일로 잡아요. 참고용이니 전산 연체자명부의 금감원기준연체일자와 맞춰 보세요.</div></div>
     </div>
@@ -592,11 +616,15 @@ function dbOpenForm(id){
     toast(`${x.start ? '금감원연체 ' + x.start + (x.est ? (x.byMat ? '(상환기일 익일)' : '(추정)') : '') + ' · ' : ''}${x.cau ? '요주의 ' + x.cau : '요주의 없음'} · 고정이하 ${x.fix}${x.fix === x.obFix ? '(타행)' : ''}${acc ? ' · 기한이익상실 ' + acc : ''}`);
   };
   $('dfAmt').oninput = () => { $('dfAmt').value = dbComma($('dfAmt').value); };
+  $('dfPc').value = c && c.prov_caution !== null && c.prov_caution !== undefined ? Number(c.prov_caution).toLocaleString('ko-KR') : '';
+  $('dfPf').value = c && c.prov_fixed !== null && c.prov_fixed !== undefined ? Number(c.prov_fixed).toLocaleString('ko-KR') : '';
+  const dfProv = () => { const pc = dbNum($('dfPc').value), pf = dbNum($('dfPf').value); $('dfProvHint').innerHTML = pc === null && pf === null ? '현재(정상) 대비 추가로 쌓아야 할 충당금이에요. 고정이하는 요주의에서 더 쌓는 금액만 넣으면 누적이 자동으로 합쳐져요.' : `📊 요주의 <b>${dbWon(pc || 0)}</b> → 고정이하 누적 <b>${dbWon((pc || 0) + (pf || 0))}</b> <span class="muted">(${dbWon(pc || 0)} + ${dbWon(pf || 0)})</span>`; };
+  ['dfPc', 'dfPf'].forEach(id => { $(id).oninput = () => { $(id).value = dbComma($(id).value); dfProv(); }; }); dfProv();
   $('dfMemo').value = c && c.memo ? c.memo : '';
   $('dbFormOv').style.display = 'block'; document.body.style.overflow = 'hidden';
   setTimeout(() => { try { $('dfName').focus(); } catch (x) {} }, 50);
 }
-function dbCloseForm(){ $('dbFormOv').style.display = 'none'; debtFormId = null; document.body.style.overflow = $('dbDetailOv').style.display === 'block' ? 'hidden' : ''; }
+function dbCloseForm(){ $('dbFormOv').style.display = 'none'; debtFormId = null; document.body.style.overflow = $('dbDetailOv').style.display === 'block' && !document.body.classList.contains('db-dock') ? 'hidden' : ''; }
 $('dbFormPanel').addEventListener('click', async (ev) => {
   const b = ev.target.closest('[data-f]'); if (!b) return;
   if (b.dataset.f === 'close') return dbCloseForm();
@@ -608,7 +636,7 @@ $('dbFormPanel').addEventListener('click', async (ev) => {
   if (!sp && accel && since && accel < since && !confirm('기한이익상실일이 내부연체기준일보다 빨라요. 그대로 저장할까요?')) return;
   const cau = sp ? null : ($('dfCau').value || null), fix = sp ? null : ($('dfFix').value || null);
   if (!sp && cau && fix && fix < cau && !confirm('고정이하 분류일이 요주의 분류일보다 빨라요. 그대로 저장할까요?')) return;
-  const row = { debtor_name: name, scope: (document.querySelector('input[name=dfScopeR]:checked') || {}).value || '본점', bond_type: sp ? '특수' : '일반', special_date: sp ? spd : null, overdue_since: sp ? null : (since || null), other_bank_since: sp ? null : ($('dfOb').value || null), fss_since: sp ? null : ($('dfFss').value || null), acceleration_date: accel, asset_class: sp ? null : ($('dfCls').value || null), fixed_below_date: fix, caution_date: cau,
+  const row = { debtor_name: name, scope: (document.querySelector('input[name=dfScopeR]:checked') || {}).value || '본점', bond_type: sp ? '특수' : '일반', special_date: sp ? spd : null, overdue_since: sp ? null : (since || null), other_bank_since: sp ? null : ($('dfOb').value || null), fss_since: sp ? null : ($('dfFss').value || null), acceleration_date: accel, asset_class: sp ? null : ($('dfCls').value || null), fixed_below_date: fix, caution_date: cau, prov_caution: sp ? null : dbNum($('dfPc').value), prov_fixed: sp ? null : dbNum($('dfPf').value),
     ...(sp ? {} : (() => { const repay = (document.querySelector('input[name=dfRepR]:checked') || {}).value || '일시상환'; return { repay_type: repay, pay_cycle: Number((document.querySelector('input[name=dfCycR]:checked') || {}).value || 1), overdue_cause: repay === '분할상환' ? '분할원금' : '이자', maturity_date: $('dfMat').value || null, loan_kind: $('dfLoanK').value || '일반' }; })()), manage_note: $('dfMgN').value.trim() || null, principal: dbNum($('dfAmt').value),
     assignee_email: $('dfAsg').value || null, memo: $('dfMemo').value.trim() || null };
   b.disabled = true; const wasNew = !debtFormId;
