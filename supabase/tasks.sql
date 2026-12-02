@@ -995,3 +995,5 @@ alter table public.debt_cases
 
 -- 금감원연체일자(전산 연체자명부): 자산건전성 분류 기준일. +1개월 요주의, +3개월 고정이하(그 달 말일). 만기 경과 건은 만기일부터라 내부연체일과 다름
 alter table public.debt_cases add column if not exists fss_since date;
+-- 상환기일(만기일): 금감원연체일 추정에 사용 (차기 납입일과 만기일의 영업일 익일 중 빠른 날). 만기가 먼저면 기한이익상실 대상 아님
+alter table public.debt_cases add column if not exists maturity_date date;
