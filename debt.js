@@ -157,13 +157,12 @@ function dbOverdueHtml(c){
 }
 const dbSpDays = (c) => c.special_date ? -dbDiff(c.special_date) : null;
 // 추가충당 예정액: 요주의 전환 시 추가분 / 고정이하 전환 시 추가분(요주의 대비). 고정이하 카드에는 누적(합계)을 보여준다
-const dbMil = (n) => { const v = Math.round(Number(n) / 1e5) / 10; return `${v.toLocaleString('ko-KR', { maximumFractionDigits: 1 })}백만`; };
 const dbHasProv = (c) => c.prov_caution !== null && c.prov_caution !== undefined || c.prov_fixed !== null && c.prov_fixed !== undefined;
 function dbProvHtml(c, k){
   if (!dbHasProv(c)) return '';
   const pc = Number(c.prov_caution || 0), pf = Number(c.prov_fixed || 0);
-  if (k === 'caution') return c.prov_caution === null || c.prov_caution === undefined ? '' : `<span class="pv">충당 +${esc(dbMil(pc))}</span>`;
-  return `<span class="pv">${pc && pf ? `<span>+${esc(dbMil(pf))}</span> ` : ''}<span>누적 <em>${esc(dbMil(pc + pf))}</em></span></span>`;
+  if (k === 'caution') return c.prov_caution === null || c.prov_caution === undefined ? '' : `<span class="pv"><span class="pk">추가충당</span><b>+${esc(dbWon(pc))}</b></span>`;
+  return `<span class="pv"><span class="pk">추가충당 누적${pc && pf ? ` <span>(+${esc(dbWon(pf))})</span>` : ''}</span><b>${esc(dbWon(pc + pf))}</b></span>`;
 }
 function dbMileHtml(c, big){
   if (dbSpecial(c)) return `<div class="dbsp ${big ? 'big' : ''}"><span class="l">특수채권편입일자</span><b>${c.special_date ? esc(c.special_date) : '<span class="muted">미입력</span>'}</b>${c.special_date && dbSpDays(c) >= 0 ? `<span class="bd">편입 ${dbSpDays(c).toLocaleString('ko-KR')}일 경과</span>` : ''}</div>`;
@@ -237,8 +236,10 @@ function dbNext(c){
   .dbm.none{ border-style:dashed; background:transparent; } .dbm.none b{ color:var(--muted); font-weight:600; }
   .dbm.fut .bd{ color:var(--mc); } .dbm.nx{ background:var(--mb); border-color:var(--mc); } .dbm.nx .bd{ color:var(--mc); font-size:12.5px; font-weight:800; }
   .dbm.past{ background:#f6f7fb; } .dbm.past b{ color:#5a6172; } .dbm.past .bd{ color:#5a6172; }
-  .dbm .pv{ margin-top:3px; padding-top:3px; border-top:1px dashed color-mix(in srgb, var(--mc) 35%, transparent); font-size:11.5px; font-weight:700; color:#5a6172; display:flex; flex-wrap:wrap; gap:0 6px; } .dbm .pv > span{ white-space:nowrap; } .dbm .pv em{ font-style:normal; font-weight:800; color:var(--mc); }
-  .dbms.big .dbm .pv{ font-size:13px; }
+  .dbm .pv{ margin-top:4px; padding-top:4px; border-top:1px dashed color-mix(in srgb, var(--mc) 35%, transparent); display:flex; flex-direction:column; gap:0; }
+  .dbm .pv .pk{ font-size:11px; font-weight:700; color:var(--muted); } .dbm .pv .pk span{ color:#5a6172; white-space:nowrap; }
+  .dbm .pv b{ font-size:13.5px; font-weight:800; color:var(--mc); font-variant-numeric:tabular-nums; letter-spacing:-.01em; }
+  .dbms.big .dbm .pv .pk{ font-size:12.5px; } .dbms.big .dbm .pv b{ font-size:18px; }
   .dbms.big{ gap:10px; } .dbms.big .dbm{ padding:10px 12px 11px; border-radius:16px; } .dbms.big .dbm b{ font-size:18px; } .dbms.big .dbm .l{ font-size:12.5px; } .dbms.big .dbm .bd{ font-size:13px; }
   .dbcur{ display:flex; align-items:center; gap:8px 14px; flex-wrap:wrap; margin-top:14px; } .dbcur .k{ font-size:12px; color:var(--muted); font-weight:600; } .dbcur .dbcls{ font-size:15px; padding:4px 14px; margin:0; }
   .dbnm{ font-size:13.5px; color:#44546f; } .dbnm b{ color:var(--ink); } .dbnm .soon,.dbnm .today{ color:var(--warn); } .dbnm.bad{ color:#d93b2b; font-weight:800; } .dbnm.mu{ color:var(--muted); }
@@ -584,7 +585,7 @@ function dbOpenForm(id){
     <div class="dbfs"><div class="t">🏷 건전성 분류 <span class="muted" style="font-weight:400">(분류일은 미래 날짜 = 예정일)</span></div>
       <div class="row"><div><label>현재 자산건전성</label><select id="dfCls"><option value="">(미분류)</option>${DB_CLASSES.map(k => `<option>${k}</option>`).join('')}</select></div><div></div></div>
       <div class="row"><div><label>요주의 분류일 <span class="muted" style="font-weight:400">(예정)</span></label><input id="dfCau" type="date" /></div><div><label>고정이하 분류일 <span class="muted" style="font-weight:400">(예정)</span></label><input id="dfFix" type="date" /></div></div>
-      <div class="row"><div><label>요주의 전환 시 추가충당 <span class="muted" style="font-weight:400">(원)</span></label><input id="dfPc" inputmode="numeric" placeholder="예: 10,000,000" /></div><div><label>고정이하 전환 시 추가충당 <span class="muted" style="font-weight:400">(요주의 대비 추가분)</span></label><input id="dfPf" inputmode="numeric" placeholder="예: 40,000,000" /></div></div>
+      <div class="row"><div><label>요주의 전환 시 추가충당 <span class="muted" style="font-weight:400">(만원)</span></label><input id="dfPc" inputmode="numeric" placeholder="예: 1,000" /></div><div><label>고정이하 전환 시 추가충당 <span class="muted" style="font-weight:400">(만원 · 요주의 대비 추가분)</span></label><input id="dfPf" inputmode="numeric" placeholder="예: 4,000" /></div></div>
       <div class="hint" id="dfProvHint">현재(정상) 대비 추가로 쌓아야 할 충당금이에요. 고정이하는 요주의에서 더 쌓는 금액만 넣으면 누적이 자동으로 합쳐져요.</div>
       <button type="button" class="btn small" id="dfAuto" style="margin-top:10px">⚡ 대출 조건·연체기준일로 자동 계산</button>
       <div class="hint">내부연체기준일(최초 연체기산일)부터 1개월 요주의·3개월 고정이하로 채우되 금감원연체일 전에는 하향하지 않고(3개월납은 바로 고정이하), 각각 그 달 말일로 잡고, 타행연체일자가 있으면 +3개월(신용정보 등록)과 비교해 빠른 날로 고정이하를 잡아요. 분류일은 그 달 말일로 잡아요. 참고용이니 전산 연체자명부의 금감원기준연체일자와 맞춰 보세요.</div></div>
@@ -616,9 +617,9 @@ function dbOpenForm(id){
     toast(`${x.start ? '금감원연체 ' + x.start + (x.est ? (x.byMat ? '(상환기일 익일)' : '(추정)') : '') + ' · ' : ''}${x.cau ? '요주의 ' + x.cau : '요주의 없음'} · 고정이하 ${x.fix}${x.fix === x.obFix ? '(타행)' : ''}${acc ? ' · 기한이익상실 ' + acc : ''}`);
   };
   $('dfAmt').oninput = () => { $('dfAmt').value = dbComma($('dfAmt').value); };
-  $('dfPc').value = c && c.prov_caution !== null && c.prov_caution !== undefined ? Number(c.prov_caution).toLocaleString('ko-KR') : '';
-  $('dfPf').value = c && c.prov_fixed !== null && c.prov_fixed !== undefined ? Number(c.prov_fixed).toLocaleString('ko-KR') : '';
-  const dfProv = () => { const pc = dbNum($('dfPc').value), pf = dbNum($('dfPf').value); $('dfProvHint').innerHTML = pc === null && pf === null ? '현재(정상) 대비 추가로 쌓아야 할 충당금이에요. 고정이하는 요주의에서 더 쌓는 금액만 넣으면 누적이 자동으로 합쳐져요.' : `📊 요주의 <b>${dbWon(pc || 0)}</b> → 고정이하 누적 <b>${dbWon((pc || 0) + (pf || 0))}</b> <span class="muted">(${dbWon(pc || 0)} + ${dbWon(pf || 0)})</span>`; };
+  $('dfPc').value = c && c.prov_caution !== null && c.prov_caution !== undefined ? Math.round(Number(c.prov_caution) / 1e4).toLocaleString('ko-KR') : '';
+  $('dfPf').value = c && c.prov_fixed !== null && c.prov_fixed !== undefined ? Math.round(Number(c.prov_fixed) / 1e4).toLocaleString('ko-KR') : '';
+  const dfProv = () => { const m = (id) => { const n = dbNum($(id).value); return n === null ? null : n * 1e4; }, pc = m('dfPc'), pf = m('dfPf'); $('dfProvHint').innerHTML = pc === null && pf === null ? '현재(정상) 대비 추가로 쌓아야 할 충당금이에요. 고정이하는 요주의에서 더 쌓는 금액만 넣으면 누적이 자동으로 합쳐져요.' : `📊 요주의 <b>${dbWon(pc || 0)}</b> → 고정이하 누적 <b>${dbWon((pc || 0) + (pf || 0))}</b> <span class="muted">(${dbWon(pc || 0)} + ${dbWon(pf || 0)})</span>`; };
   ['dfPc', 'dfPf'].forEach(id => { $(id).oninput = () => { $(id).value = dbComma($(id).value); dfProv(); }; }); dfProv();
   $('dfMemo').value = c && c.memo ? c.memo : '';
   $('dbFormOv').style.display = 'block'; document.body.style.overflow = 'hidden';
@@ -636,7 +637,7 @@ $('dbFormPanel').addEventListener('click', async (ev) => {
   if (!sp && accel && since && accel < since && !confirm('기한이익상실일이 내부연체기준일보다 빨라요. 그대로 저장할까요?')) return;
   const cau = sp ? null : ($('dfCau').value || null), fix = sp ? null : ($('dfFix').value || null);
   if (!sp && cau && fix && fix < cau && !confirm('고정이하 분류일이 요주의 분류일보다 빨라요. 그대로 저장할까요?')) return;
-  const row = { debtor_name: name, scope: (document.querySelector('input[name=dfScopeR]:checked') || {}).value || '본점', bond_type: sp ? '특수' : '일반', special_date: sp ? spd : null, overdue_since: sp ? null : (since || null), other_bank_since: sp ? null : ($('dfOb').value || null), fss_since: sp ? null : ($('dfFss').value || null), acceleration_date: accel, asset_class: sp ? null : ($('dfCls').value || null), fixed_below_date: fix, caution_date: cau, prov_caution: sp ? null : dbNum($('dfPc').value), prov_fixed: sp ? null : dbNum($('dfPf').value),
+  const row = { debtor_name: name, scope: (document.querySelector('input[name=dfScopeR]:checked') || {}).value || '본점', bond_type: sp ? '특수' : '일반', special_date: sp ? spd : null, overdue_since: sp ? null : (since || null), other_bank_since: sp ? null : ($('dfOb').value || null), fss_since: sp ? null : ($('dfFss').value || null), acceleration_date: accel, asset_class: sp ? null : ($('dfCls').value || null), fixed_below_date: fix, caution_date: cau, prov_caution: sp || dbNum($('dfPc').value) === null ? null : dbNum($('dfPc').value) * 1e4, prov_fixed: sp || dbNum($('dfPf').value) === null ? null : dbNum($('dfPf').value) * 1e4,
     ...(sp ? {} : (() => { const repay = (document.querySelector('input[name=dfRepR]:checked') || {}).value || '일시상환'; return { repay_type: repay, pay_cycle: Number((document.querySelector('input[name=dfCycR]:checked') || {}).value || 1), overdue_cause: repay === '분할상환' ? '분할원금' : '이자', maturity_date: $('dfMat').value || null, loan_kind: $('dfLoanK').value || '일반' }; })()), manage_note: $('dfMgN').value.trim() || null, principal: dbNum($('dfAmt').value),
     assignee_email: $('dfAsg').value || null, memo: $('dfMemo').value.trim() || null };
   b.disabled = true; const wasNew = !debtFormId;
