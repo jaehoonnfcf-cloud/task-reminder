@@ -179,7 +179,7 @@ const pfNm = (v, dec = 0) => Number(v).toLocaleString('ko-KR', { minimumFraction
 
 // 지표별로 화면에 필요한 값을 한 번에 계산 (수신·여신은 억원, 연체율·유동성비율은 %)
 function pfMetric(k, c){
-  const Y = c.Y, r = c.r, has = (v) => v !== null && v !== undefined && !isNaN(v), yr = (cur, p) => has(p) && Number(p) ? { v: cur - Number(p), pct: (cur - Number(p)) / Number(p) * 100 } : null;
+  const Y = c.Y, r = c.r, has = (v) => v !== null && v !== undefined && !isNaN(v), yr = (cur, p) => has(p) && Number(p) ? { v: cur - Number(p), pct: (cur - Number(p)) / Number(p) * 100, base: Number(p) } : null;
   const m = { k, name: PF_NAME[k], color: PF_COL[k], dec: 0, unit: '억원', better: 'up', tgtLabel: '목표', rows: [], cur: 0, tgt: null, dPrev: null, dYear: null, yLabel: '전년말', pLabel: '전일' };
   if (k === 'dep' || k === 'loan'){
     const a = k === 'dep' ? ['dep_hq', 'dep_br'] : ['loan_hq', 'loan_br'], tot = (x) => (Number(x[a[0]]) + Number(x[a[1]])) / 100;
@@ -221,7 +221,7 @@ function pfTileBottom(m){
   const row = (l, v, sub) => `<span class="pft-r"><span>${l}</span><b>${v}</b>${sub || ''}</span>`;
   if (m.k === 'dep' || m.k === 'loan'){
     const br = (n, o) => `<span class="pft-br"><span class="pft-r"><span><b class="pfbn">${n}</b> ${pfNm(o.v)}억원${o.t ? `<em class="pfem"> / 목표 ${pfNm(o.t)}</em>` : ''}</span>${o.t ? `<b>${pfNm(o.v / o.t * 100, 1)}%</b>` : '<em class="pfem">목표 미설정</em>'}</span>${o.t ? `<span class="pft-bar" style="background:${pfAlpha(m.color, .14)}"><i style="width:${Math.min(100, o.v / o.t * 100)}%;background:${m.color}"></i></span>` : ''}</span>`;
-    return br('본점', m.hq) + br('지점', m.br);
+    return br('본점', m.hq) + br('지점', m.br) + row('전년말', m.dYear ? `${pfNm(m.dYear.base)}억원` : '-');
   }
   if (m.k === 'delinq'){
     const left = m.tgt === null ? null : m.cur - m.tgt;
