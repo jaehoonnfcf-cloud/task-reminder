@@ -1002,3 +1002,6 @@ alter table public.debt_cases add column if not exists maturity_date date;
 alter table public.debt_cases
   add column if not exists prov_caution bigint check (prov_caution is null or prov_caution >= 0),
   add column if not exists prov_fixed bigint check (prov_fixed is null or prov_fixed >= 0);
+
+-- 권리침해사항: [{kind: 압류|가압류|강제경매|기타, amount: 원, note}] 목록. 목록·상세·출력물에 표시
+alter table public.debt_cases add column if not exists rights_issues jsonb check (rights_issues is null or jsonb_typeof(rights_issues) = 'array');
