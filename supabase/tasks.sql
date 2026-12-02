@@ -984,3 +984,11 @@ alter table public.appraisal_firms add column if not exists phone text not null 
 
 -- 감정평가기관 이름 2가지: name = 요약이름(목록·대시보드, 예: 가온감정), full_name = 의뢰서 수신처 표기(예: 가온감정 강원지사, 비우면 name)
 alter table public.appraisal_firms add column if not exists full_name text not null default '';
+
+-- 연체채권 대출 조건: 상환방식·납입주기·연체사유·대출종류에 따라 요주의/고정이하 분류일과 기한이익상실일 기준이 달라짐
+--  (일시상환 이자 3·6·12개월납은 요주의 없이 +3개월에 바로 고정이하. 계산은 화면에서 함)
+alter table public.debt_cases
+  add column if not exists repay_type text check (repay_type is null or repay_type in ('일시상환','분할상환')),
+  add column if not exists pay_cycle smallint check (pay_cycle is null or pay_cycle in (1,3,6,12)),
+  add column if not exists overdue_cause text check (overdue_cause is null or overdue_cause in ('이자','분할원금','만기')),
+  add column if not exists loan_kind text check (loan_kind is null or loan_kind in ('일반','주택담보','정책자금','2007이전','예탁금'));

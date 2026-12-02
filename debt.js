@@ -59,6 +59,43 @@ const DB_LOW = ['고정', '회수의문', '추정손실'];
 const dbBaseSince = (c) => [c.overdue_since, c.other_bank_since].filter(Boolean).sort()[0] || '';
 const dbOtherEarly = (c) => !!c.other_bank_since && (!c.overdue_since || c.other_bank_since < c.overdue_since);
 const dbShortDate = (iso) => iso ? iso.slice(2).replace(/-/g, '.') : '';
+// ---------- 대출 조건 → 건전성·기한이익상실 기준 (상호금융업감독규정 연체기준 + 여신거래기본약관 제7조) ----------
+// 기준일(base) = 미납된 납입기일(내부연체기준일과 타행연체일자 중 빠른 날짜)
+//  · 분할상환(분할원금 미상환) / 만기 경과(대출금 미상환): 그 날부터 연체 기산 → 요주의 +1개월, 고정이하 +3개월
+//  · 일시상환 이자 미납, 이자납입주기 1개월: 차기 납입일(+1개월)에 연체로 잡힘 → 요주의 +1개월, 고정이하 +3개월
+//  · 일시상환 이자 미납, 이자납입주기 3개월: 차기 납입일(+3개월)에야 연체로 잡힘 → 요주의 없이 +3개월에 바로 고정이하
+//  · 일시상환 이자 미납, 이자납입주기 6·12개월: 납입기일+3개월 경과 시 연체 → 요주의 없이 +3개월에 바로 고정이하
+// 기한이익상실(당연상실, 영업일의 익일): 일반 = 차기 이자일/분할상환기일, 주택담보 가계자금 = 그 +1개월 유예,
+//  2007.11.30 이전 대출 = +4개월, 정책자금 = +6개월. 만기 경과는 이미 만기라 상실 대상 아님. 예탁금대출은 결산일 기준이라 직접 입력
+const DB_REPAY = ['일시상환', '분할상환'];
+const DB_CYCLES = [1, 3, 6, 12];
+const DB_LOANK = { '일반': '일반 (2007.12.1 이후)', '주택담보': '순수 주택담보 가계자금 (+1개월 유예)', '정책자금': '정책자금 (+6개월)', '2007이전': '2007.11.30 이전 대출 (+4개월)', '예탁금': '예탁금대출 (결산일 기준 · 직접 입력)' };
+const dbAddM = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); const day = d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + n); const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate(); d.setUTCDate(Math.min(day, last)); return d.toISOString().slice(0, 10); };
+const dbAddD = (iso, n) => new Date(Date.parse(iso + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+function dbIsHol(iso){
+  if (typeof pfIsHoliday === 'function') return pfIsHoliday(iso);
+  const w = new Date(iso + 'T12:00:00Z').getUTCDay(); return w === 0 || w === 6;
+}
+// 그 날이 휴일이면 다음 영업일로 미룬 뒤, 그 익일 (예: '17.7.15(토) → 7.17(월) 영업일 → 익일 7.18)
+const dbBizNextDay = (iso) => { let d = iso; for (let i = 0; i < 15 && dbIsHol(d); i++) d = dbAddD(d, 1); return dbAddD(d, 1); };
+// cond = { repay, cycle, cause, kind } → { cau: 개월|null, fix: 개월, acc: 개월|null, why }
+function dbRule(cond){
+  const cycle = Number(cond.cycle) || 1, matured = cond.cause === '만기', inst = cond.repay === '분할상환';
+  let cau = 1, why;
+  if (matured) why = '만기 경과(대출금 미상환) → 만기일부터 연체 기산: 요주의 +1개월, 고정이하 +3개월';
+  else if (inst) why = '분할상환 → 분할원금상환기일부터 연체 기산: 요주의 +1개월, 고정이하 +3개월';
+  else if (cycle === 1) why = '일시상환 · 이자 1개월납 → 차기 납입일(+1개월)에 연체: 요주의 +1개월, 고정이하 +3개월';
+  else if (cycle === 3){ cau = null; why = '일시상환 · 이자 3개월납 → 차기 납입일(+3개월)에야 연체로 잡혀 요주의 없이 바로 고정이하 (+3개월)'; }
+  else { cau = null; why = `일시상환 · 이자 ${cycle}개월납 → 납입기일+3개월 경과 시 연체: 요주의 없이 바로 고정이하 (+3개월)`; }
+  const k = cond.kind || '일반';
+  const acc = matured || k === '예탁금' ? null : k === '2007이전' ? 4 : k === '정책자금' ? 6 : cycle + (k === '주택담보' ? 1 : 0);
+  return { cau, fix: 3, acc, why };
+}
+const dbCond = (c) => ({ repay: c.repay_type, cycle: c.pay_cycle, cause: c.overdue_cause, kind: c.loan_kind });
+const dbHasCond = (c) => !!(c.repay_type && c.pay_cycle);
+// 대출 조건상 요주의 단계가 없는 채권 (일시상환 · 이자 3개월 이상 납입 · 이자 미납)
+const dbNoCaution = (c) => !dbSpecial(c) && dbHasCond(c) && dbRule(dbCond(c)).cau === null && !c.caution_date;
+const dbCondTxt = (c) => !dbHasCond(c) ? '' : `${c.repay_type} · ${c.repay_type === '분할상환' ? '상환' : '이자'} ${c.pay_cycle}개월납${c.repay_type === '일시상환' && c.overdue_cause === '만기' ? ' · 만기 경과' : ''}${c.loan_kind && c.loan_kind !== '일반' ? ' · ' + (DB_LOANK[c.loan_kind] || c.loan_kind).replace(/ \(.*\)$/, '') : ''}`;
 function dbMiles(c){
   if (dbSpecial(c)) return [];
   const cls = c.asset_class || '', closed = c.status === '종결';
@@ -82,8 +119,8 @@ const dbSpDays = (c) => c.special_date ? -dbDiff(c.special_date) : null;
 function dbMileHtml(c, big){
   if (dbSpecial(c)) return `<div class="dbsp ${big ? 'big' : ''}"><span class="l">특수채권편입일자</span><b>${c.special_date ? esc(c.special_date) : '<span class="muted">미입력</span>'}</b>${c.special_date && dbSpDays(c) >= 0 ? `<span class="bd">편입 ${dbSpDays(c).toLocaleString('ko-KR')}일 경과</span>` : ''}</div>`;
   return `<div class="dbms ${big ? 'big' : ''}">${dbMiles(c).map(m => {
-    const st = m.st, state = !st ? 'none' : m.nx ? 'nx' : st.d >= 0 ? 'fut' : 'past';
-    const badge = !st ? '미정' : st.d > 0 ? `D-${st.d}` : st.d === 0 ? '오늘' : `${-st.d}일 경과`;
+    const st = m.st, na = m.k === 'caution' && dbNoCaution(c), state = !st ? 'none' : m.nx ? 'nx' : st.d >= 0 ? 'fut' : 'past';
+    const badge = !st ? (na ? '해당없음' : '미정') : st.d > 0 ? `D-${st.d}` : st.d === 0 ? '오늘' : `${-st.d}일 경과`;
     return `<div class="dbm ${state}" style="--mc:${m.col};--mb:${m.bg}"><span class="l">${m.label}${st && st.d >= 0 ? ' <i>예정</i>' : ''}</span><b>${st ? esc(dbShortDate(m.date)) : '-'}</b><span class="bd">${esc(badge)}</span></div>`;
   }).join('')}</div>`;
 }
@@ -354,7 +391,8 @@ function renderDbDetail(){
       <div><div class="k">타행연체일자</div><div class="v">${c.other_bank_since ? `${esc(c.other_bank_since)}${dbOtherEarly(c) ? '<div class="dbacc done" style="font-size:13px">내부연체기준일보다 빠름 — 건전성 기준일</div>' : ''}` : '<span class="muted">없음</span>'}</div></div>
       <div><div class="k">연체일수</div><div class="v">${closed || !dbHasSince(c) ? '-' : dbDays(c) < 0 ? `연체 전 (D${dbDays(c)})` : `${dbDays(c).toLocaleString('ko-KR')}일`}</div></div>
       <div>${dbAccelHtml(c, true)}</div></div></div>
-    <div class="dbgrp"><div class="gt">🏷 건전성 분류</div><div class="dbcur" style="margin-top:0"><span class="k">현재</span>${dbClassChip(c)}${dbNextMsg(c)}</div><div style="margin-top:10px">${dbMileHtml(c, true)}</div></div>`}
+    <div class="dbgrp"><div class="gt">🏷 건전성 분류</div><div class="dbcur" style="margin-top:0"><span class="k">현재</span>${dbClassChip(c)}${dbNextMsg(c)}</div><div style="margin-top:10px">${dbMileHtml(c, true)}</div>
+      <div class="muted" style="font-size:13px;margin-top:8px;line-height:1.5">📄 ${dbHasCond(c) ? `<b>${esc(dbCondTxt(c))}</b> — ${esc(dbRule(dbCond(c)).why)}` : '대출 조건(상환방식·납입주기) 미입력 — 수정에서 입력하면 기준에 맞게 자동 계산돼요'}</div></div>`}
     <div class="dbinfo">
       <div><div class="k">연체 원금</div><div class="v">${c.principal === null ? '-' : dbWon(c.principal)}</div></div>
       <div><div class="k">담당자</div><div class="v">${esc(c.assignee_email ? nameOf(c.assignee_email) : '-')}</div></div>
@@ -469,14 +507,20 @@ function dbOpenForm(id){
     <div id="dfSpBox" class="dbfs" style="display:none"><div class="t">🏷 특수채권</div><label>특수채권편입일자 <span style="color:var(--danger)">*</span></label><input id="dfSpD" type="date" /><div class="hint">특수채권은 연체일자·건전성·기한이익상실 관리가 필요 없어요. 편입일자만 입력하면 끝이에요.</div></div>
     <div class="row"><div><label>연체 원금 (원)</label><input id="dfAmt" inputmode="numeric" placeholder="예: 35,000,000" /></div><div></div></div>
     <div id="dfGenBox">
+    <div class="dbfs"><div class="t">📄 대출 조건 <span class="muted" style="font-weight:400">(건전성·기한이익상실 기준이 달라져요)</span></div>
+      <label>상환방식</label><div class="checks">${DB_REPAY.map(k => `<label><input type="radio" name="dfRepR" value="${k}" ${(c && c.repay_type || '일시상환') === k ? 'checked' : ''}/> ${k}</label>`).join('')}</div>
+      <label id="dfCycL">이자납입주기</label><div class="checks">${DB_CYCLES.map(n => `<label><input type="radio" name="dfCycR" value="${n}" ${Number(c && c.pay_cycle || 1) === n ? 'checked' : ''}/> ${n}개월</label>`).join('')}</div>
+      <div id="dfCauseBox"><label>연체 사유</label><div class="checks"><label><input type="radio" name="dfCauseR" value="이자" ${!c || c.overdue_cause !== '만기' ? 'checked' : ''}/> 이자 미납</label><label><input type="radio" name="dfCauseR" value="만기" ${c && c.overdue_cause === '만기' ? 'checked' : ''}/> 만기 경과 (원금 미상환)</label></div></div>
+      <label>대출 종류 <span class="muted" style="font-weight:400">(기한이익상실 기준)</span></label><select id="dfLoanK">${Object.entries(DB_LOANK).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select>
+      <div class="hint" id="dfRuleHint"></div></div>
     <div class="dbfs"><div class="t">⏱ 연체 · 기한이익상실 <span class="muted" style="font-weight:400">(기한이익상실일은 미래 날짜 = 예정일)</span></div>
       <div class="row"><div><label>내부연체기준일 <span class="muted" style="font-weight:400">(비워도 돼요)</span></label><input id="dfSince" type="date" /></div><div><label>타행연체일자 <span class="muted" style="font-weight:400">(빠르면 건전성에 영향)</span></label><input id="dfOb" type="date" /></div></div>
       <div class="row"><div><label>기한이익상실일</label><input id="dfAccel" type="date" /></div><div></div></div></div>
     <div class="dbfs"><div class="t">🏷 건전성 분류 <span class="muted" style="font-weight:400">(분류일은 미래 날짜 = 예정일)</span></div>
       <div class="row"><div><label>현재 자산건전성</label><select id="dfCls"><option value="">(미분류)</option>${DB_CLASSES.map(k => `<option>${k}</option>`).join('')}</select></div><div></div></div>
       <div class="row"><div><label>요주의 분류일 <span class="muted" style="font-weight:400">(예정)</span></label><input id="dfCau" type="date" /></div><div><label>고정이하 분류일 <span class="muted" style="font-weight:400">(예정)</span></label><input id="dfFix" type="date" /></div></div>
-      <button type="button" class="btn small" id="dfAuto" style="margin-top:10px">⚡ 연체기준일로 자동 계산</button>
-      <div class="hint">내부연체기준일과 타행연체일자 중 빠른 날짜를 기준으로 요주의 +1개월, 고정이하 +3개월을 채워요. 참고용이니 조합 기준에 맞게 고쳐서 쓰세요.</div></div>
+      <button type="button" class="btn small" id="dfAuto" style="margin-top:10px">⚡ 대출 조건·연체기준일로 자동 계산</button>
+      <div class="hint">미납된 납입기일(내부연체기준일과 타행연체일자 중 빠른 날짜)을 기준으로, 위 대출 조건에 맞춰 요주의·고정이하 분류일과 기한이익상실일(내부연체기준일 기준, 영업일의 익일)을 채워요. 참고용이니 조합 기준에 맞게 고쳐서 쓰세요.</div></div>
     </div>
     <div class="row"><div><label>담당자</label><select id="dfAsg"><option value="">(지정 안 함)</option>${staff.map(m => `<option value="${esc(m.email)}" ${m.email === asg ? 'selected' : ''}>${esc(m.name || m.email)}</option>`).join('')}</select></div><div></div></div>
     <label>관리내역</label><textarea id="dfMgN" rows="2" maxlength="500" placeholder="예: 담보물 재감정 의뢰, 채무자 면담 결과 등"></textarea>
@@ -485,13 +529,25 @@ function dbOpenForm(id){
   $('dfName').value = c ? c.debtor_name : ''; $('dfSince').value = c ? (c.overdue_since || '') : kstToday(); $('dfAccel').value = c && c.acceleration_date ? c.acceleration_date : ''; $('dfCls').value = c ? (c.asset_class || '') : '정상'; $('dfFix').value = c && c.fixed_below_date ? c.fixed_below_date : ''; $('dfOb').value = c && c.other_bank_since ? c.other_bank_since : ''; $('dfCau').value = c && c.caution_date ? c.caution_date : ''; $('dfMgN').value = c && c.manage_note ? c.manage_note : '';
   $('dfAmt').value = c && c.principal !== null ? Number(c.principal).toLocaleString('ko-KR') : '';
   $('dfSpD').value = c && c.special_date ? c.special_date : '';
+  $('dfLoanK').value = c && c.loan_kind ? c.loan_kind : '일반';
+  const dfCond = () => ({ repay: (document.querySelector('input[name=dfRepR]:checked') || {}).value || '일시상환', cycle: Number((document.querySelector('input[name=dfCycR]:checked') || {}).value || 1), cause: (document.querySelector('input[name=dfCauseR]:checked') || {}).value || '이자', kind: $('dfLoanK').value });
+  const dfRuleShow = () => {
+    const k = dfCond(), inst = k.repay === '분할상환';
+    $('dfCauseBox').style.display = inst ? 'none' : ''; $('dfCycL').textContent = inst ? '원금·이자 납입주기' : '이자납입주기';
+    if (inst) k.cause = '분할원금';
+    const r = dbRule(k);
+    $('dfRuleHint').innerHTML = `📐 ${esc(r.why)}<br>⏳ 기한이익상실: ${r.acc === null ? (k.kind === '예탁금' ? '예탁금 결산일 기준이라 직접 입력해주세요' : '만기 경과 채권은 해당없음') : `연체기준일 +${r.acc}개월 (휴일이면 다음 영업일) 의 익일`}`;
+  };
+  document.querySelectorAll('input[name=dfRepR],input[name=dfCycR],input[name=dfCauseR]').forEach(r => r.addEventListener('change', dfRuleShow)); $('dfLoanK').onchange = dfRuleShow; dfRuleShow();
   const dfTog = () => { const sp = (document.querySelector('input[name=dfTypeR]:checked') || {}).value === '특수'; $('dfSpBox').style.display = sp ? '' : 'none'; $('dfGenBox').style.display = sp ? 'none' : ''; };
   document.querySelectorAll('input[name=dfTypeR]').forEach(r => r.onchange = dfTog); dfTog();
   $('dfAuto').onclick = () => {
     const sn = [$('dfSince').value, $('dfOb').value].filter(Boolean).sort()[0]; if (!sn) return alert('내부연체기준일이나 타행연체일자를 먼저 입력해주세요.');
-    const add = (n) => { const d = new Date(sn + 'T12:00:00Z'); const day = d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + n); const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate(); d.setUTCDate(Math.min(day, last)); return d.toISOString().slice(0, 10); };
-    if (($('dfCau').value || $('dfFix').value) && !confirm('이미 입력된 요주의·고정이하 분류일을 덮어쓸까요?')) return;
-    $('dfCau').value = add(1); $('dfFix').value = add(3); toast('요주의 ' + $('dfCau').value + ' · 고정이하 ' + $('dfFix').value);
+    const k = dfCond(); if (k.repay === '분할상환') k.cause = '분할원금';
+    const r = dbRule(k), own = $('dfSince').value, acc = r.acc !== null && own ? dbBizNextDay(dbAddM(own, r.acc)) : '';
+    if (($('dfCau').value || $('dfFix').value || (acc && $('dfAccel').value && $('dfAccel').value !== acc)) && !confirm('이미 입력된 요주의·고정이하 분류일(과 기한이익상실일)을 덮어쓸까요?')) return;
+    $('dfCau').value = r.cau === null ? '' : dbAddM(sn, r.cau); $('dfFix').value = dbAddM(sn, r.fix); if (acc) $('dfAccel').value = acc;
+    toast(`${r.cau === null ? '요주의 해당없음' : '요주의 ' + $('dfCau').value} · 고정이하 ${$('dfFix').value}${acc ? ' · 기한이익상실 ' + acc : ''}`);
   };
   $('dfAmt').oninput = () => { $('dfAmt').value = dbComma($('dfAmt').value); };
   $('dfMemo').value = c && c.memo ? c.memo : '';
@@ -510,7 +566,8 @@ $('dbFormPanel').addEventListener('click', async (ev) => {
   if (!sp && accel && since && accel < since && !confirm('기한이익상실일이 내부연체기준일보다 빨라요. 그대로 저장할까요?')) return;
   const cau = sp ? null : ($('dfCau').value || null), fix = sp ? null : ($('dfFix').value || null);
   if (!sp && cau && fix && fix < cau && !confirm('고정이하 분류일이 요주의 분류일보다 빨라요. 그대로 저장할까요?')) return;
-  const row = { debtor_name: name, scope: (document.querySelector('input[name=dfScopeR]:checked') || {}).value || '본점', bond_type: sp ? '특수' : '일반', special_date: sp ? spd : null, overdue_since: sp ? null : (since || null), other_bank_since: sp ? null : ($('dfOb').value || null), acceleration_date: accel, asset_class: sp ? null : ($('dfCls').value || null), fixed_below_date: fix, caution_date: cau, manage_note: $('dfMgN').value.trim() || null, principal: dbNum($('dfAmt').value),
+  const row = { debtor_name: name, scope: (document.querySelector('input[name=dfScopeR]:checked') || {}).value || '본점', bond_type: sp ? '특수' : '일반', special_date: sp ? spd : null, overdue_since: sp ? null : (since || null), other_bank_since: sp ? null : ($('dfOb').value || null), acceleration_date: accel, asset_class: sp ? null : ($('dfCls').value || null), fixed_below_date: fix, caution_date: cau,
+    ...(sp ? {} : (() => { const repay = (document.querySelector('input[name=dfRepR]:checked') || {}).value || '일시상환'; return { repay_type: repay, pay_cycle: Number((document.querySelector('input[name=dfCycR]:checked') || {}).value || 1), overdue_cause: repay === '분할상환' ? '분할원금' : ((document.querySelector('input[name=dfCauseR]:checked') || {}).value || '이자'), loan_kind: $('dfLoanK').value || '일반' }; })()), manage_note: $('dfMgN').value.trim() || null, principal: dbNum($('dfAmt').value),
     assignee_email: $('dfAsg').value || null, memo: $('dfMemo').value.trim() || null };
   b.disabled = true; const wasNew = !debtFormId;
   const { data, error } = debtFormId ? await sb.from('debt_cases').update(row).eq('id', debtFormId).select() : await sb.from('debt_cases').insert(row).select();
