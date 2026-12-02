@@ -978,3 +978,6 @@ grant update (preview_type) on public.work_tasks to authenticated;
 -- 부동산 종류에 '대지', '잡종지' 추가 (기타 앞): coll_detail 허용 값 확장
 alter table public.work_tasks drop constraint if exists work_tasks_coll_detail_check;
 alter table public.work_tasks add constraint work_tasks_coll_detail_check check (coll_detail in ('임야','농지','아파트','주택','근린상가','근린상가주택','대지','잡종지','기타','농신보','지역신보'));
+
+-- 감정평가기관 연락처(전화): 의뢰서 수신처에 '평가법인명 / 연락처 / 팩스'로 인쇄. 관리자 화면 표에서 입력
+alter table public.appraisal_firms add column if not exists phone text not null default '';

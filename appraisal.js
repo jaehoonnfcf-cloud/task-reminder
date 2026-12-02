@@ -752,39 +752,75 @@ async function apSaveForm(){
   } finally { $('apfSave').disabled = false; }
 }
 
-// ---------- 관리자: 평가기관 목록 ----------
+// ---------- 관리자: 평가기관 목록 (평가법인명 · 연락처 · 팩스) ----------
+// 전화·팩스번호: 숫자만 입력해도 하이픈을 넣어 정리 (02-123-4567, 033-252-1800, 1588-1234, 010-1234-5678)
+function apTel(v){
+  const raw = String(v || '').trim(), d = raw.replace(/\D/g, '');
+  if (!d || /[^\d\s\-().]/.test(raw)) return raw;   // 내선·문자 등 섞이면 그대로
+  if (/^(15|16|18)\d{6}$/.test(d)) return d.replace(/(\d{4})(\d{4})/, '$1-$2');
+  if (d.startsWith('02')) return d.length === 9 ? d.replace(/(\d{2})(\d{3})(\d{4})/, '$1-$2-$3') : d.length === 10 ? d.replace(/(\d{2})(\d{4})(\d{4})/, '$1-$2-$3') : raw;
+  if (d.length === 10) return d.replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3');
+  if (d.length === 11) return d.replace(/(\d{3})(\d{4})(\d{4})/, '$1-$2-$3');
+  return raw;
+}
+const apFirmRowHtml = (f) => `<tr data-f="${f ? f.id : ''}" class="${f ? (f.active ? '' : 'off') : 'new'}">
+    <td><input class="fn" maxlength="30" value="${esc(f ? f.name : '')}" placeholder="평가법인명 (예: 대화감정평가법인)" /></td>
+    <td><input class="fp tel" maxlength="30" inputmode="tel" value="${esc(f ? f.phone || '' : '')}" placeholder="연락처 (예: 033-123-4567)" /></td>
+    <td><input class="ff tel" maxlength="30" inputmode="tel" value="${esc(f ? f.fax || '' : '')}" placeholder="팩스 (예: 033-123-4568)" /></td>
+    ${f ? `<td class="c"><label class="sw"><input type="checkbox" class="fa" ${f.active ? 'checked' : ''}/> 사용</label></td>
+    <td class="c nw"><button class="btn small primary" data-fa="save">저장</button> <button class="btn small danger" data-fa="del">삭제</button></td>`
+      : `<td></td><td class="c nw"><button class="btn small primary" data-fa="add">＋ 추가</button></td>`}</tr>`;
 function apRenderFirms(){
   const box = $('aFirms'); if (!box) return;
-  box.innerHTML = `<div class="checks" style="gap:8px">${apFirms.map(f => `<span class="afc ${f.active ? 'ok' : ''}" style="padding:5px 10px" data-f="${f.id}">${esc(f.name)}${f.fax ? ` <span style="font-weight:500">· 📠 ${esc(f.fax)}</span>` : ''}
-      <a href="#" data-fa="fax" style="margin-left:6px;font-weight:600;color:inherit">${f.fax ? '팩스 수정' : '팩스 입력'}</a>
-      <a href="#" data-fa="toggle" style="margin-left:6px;font-weight:600;color:inherit">${f.active ? '숨김' : '사용'}</a>
-      <a href="#" data-fa="del" style="margin-left:4px;font-weight:600;color:var(--danger)">삭제</a></span>`).join('')}</div>
-    <div class="row" style="margin-top:10px"><input id="aFirmName" placeholder="평가기관 이름 (예: 대화)" maxlength="30" /><button class="btn primary" id="aFirmAdd" style="flex:0 0 auto">＋ 추가</button></div>`;
+  if (box.contains(document.activeElement) && /INPUT/.test(document.activeElement.tagName)) return;   // 입력 중에는 다시 그리지 않음
+  box.innerHTML = `<style>
+    #aFirms table{ width:100%; border-collapse:separate; border-spacing:0 6px; }
+    #aFirms th{ text-align:left; font-size:12.5px; color:var(--muted); font-weight:700; padding:0 6px; }
+    #aFirms td{ padding:0 4px; vertical-align:middle; } #aFirms td input.fn,#aFirms td input.tel{ width:100%; min-width:0; }
+    #aFirms td.c{ text-align:center; } #aFirms td.nw{ white-space:nowrap; } #aFirms tr.off input.fn{ color:var(--muted); text-decoration:line-through; }
+    #aFirms tr.dirty input{ background:var(--warn-soft); }
+    #aFirms .sw{ display:inline-flex; align-items:center; gap:4px; margin:0; font-size:13px; white-space:nowrap; }
+    #aFirms tr.new td{ padding-top:10px; border-top:1px dashed var(--line); }
+    @media (max-width:720px){ #aFirms thead{ display:none; } #aFirms tr{ display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:10px; border-radius:16px; background:var(--field); margin-bottom:8px; }
+      #aFirms td{ padding:0; } #aFirms td:first-child{ grid-column:1 / -1; } #aFirms td.c{ text-align:left; } #aFirms tr.new td:empty{ display:none; } }
+  </style>
+  <table><thead><tr><th style="width:34%">평가법인명</th><th style="width:22%">연락처</th><th style="width:22%">팩스</th><th>사용</th><th></th></tr></thead>
+  <tbody>${apFirms.map(apFirmRowHtml).join('')}</tbody>
+  <tbody>${apFirmRowHtml(null)}</tbody></table>
+  <div class="muted" style="font-size:12.5px;margin-top:4px">번호는 숫자만 입력해도 자동으로 하이픈(-)이 들어갑니다. 바꾼 줄은 노란색으로 표시되니 <b>저장</b>을 눌러주세요. 사용을 끄면 새 의뢰에서 선택되지 않습니다.</div>`;
 }
+document.addEventListener('focusout', (e) => { const i = e.target; if (i.matches && i.matches('#aFirms input.tel, #apFaxFirms input.tel')) i.value = apTel(i.value); });
+document.addEventListener('input', (e) => { const tr = e.target.closest && e.target.closest('#aFirms tr[data-f]:not(.new)'); if (tr) tr.classList.add('dirty'); });
+document.addEventListener('change', (e) => { const tr = e.target.closest && e.target.closest('#aFirms tr[data-f]:not(.new)'); if (tr) tr.classList.add('dirty'); });
+document.addEventListener('keydown', (e) => {   // 입력칸에서 Enter = 그 줄 저장/추가
+  if (e.key !== 'Enter' || !e.target.closest || !e.target.closest('#aFirms')) return;
+  const tr = e.target.closest('tr[data-f]'), b = tr && tr.querySelector('[data-fa=save],[data-fa=add]'); if (b){ e.preventDefault(); e.target.blur(); b.click(); }
+});
 document.addEventListener('click', async (e) => {
-  const add = e.target.closest('#aFirmAdd');
-  if (add){
-    const name = $('aFirmName').value.trim(); if (!name) return;
-    const { error } = await sb.from('appraisal_firms').insert({ name, sort: (Math.max(0, ...apFirms.map(f => f.sort)) + 1) });
-    if (error) return alert(error.code === '23505' ? '이미 있는 평가기관이에요.' : error.message);
-    return loadAppraisal();
-  }
-  const a = e.target.closest('[data-fa]'); if (!a) return;
+  const b = e.target.closest('#aFirms [data-fa]'); if (!b) return;
   e.preventDefault();
-  const id = +a.closest('[data-f]').dataset.f, f = apFirms.find(x => x.id === id);
-  if (a.dataset.fa === 'fax'){
-    const v = prompt(`${f.name}의 팩스번호를 입력하세요 (비우면 삭제)`, f.fax || '');
-    if (v === null) return;
-    const { error } = await sb.from('appraisal_firms').update({ fax: v.trim().slice(0, 30) }).eq('id', id);
-    if (error) return alert(error.message);
-  } else if (a.dataset.fa === 'toggle'){
-    const { error } = await sb.from('appraisal_firms').update({ active: !f.active }).eq('id', id);
-    if (error) return alert(error.message);
-  } else {
-    if (!confirm(`${f.name} 평가기관을 삭제할까요?`)) return;
-    const { error } = await sb.from('appraisal_firms').delete().eq('id', id);
-    if (error) return alert(error.code === '23503' ? '이미 의뢰 내역이 있어 삭제할 수 없어요. "숨김"을 사용해주세요.' : error.message);
-  }
+  const tr = b.closest('tr[data-f]'), id = +tr.dataset.f, f = apFirms.find(x => x.id === id);
+  const val = () => ({ name: tr.querySelector('.fn').value.trim(), phone: apTel(tr.querySelector('.fp').value).slice(0, 30), fax: apTel(tr.querySelector('.ff').value).slice(0, 30) });
+  let error;
+  b.disabled = true;
+  try {
+    if (b.dataset.fa === 'add'){
+      const v = val(); if (!v.name){ tr.querySelector('.fn').focus(); return alert('평가법인명을 입력해주세요.'); }
+      ({ error } = await sb.from('appraisal_firms').insert({ ...v, sort: (Math.max(0, ...apFirms.map(x => x.sort)) + 1) }));
+      if (error) return alert(error.code === '23505' ? '이미 있는 평가기관이에요.' : '추가하지 못했어요: ' + error.message);
+      toast(`${v.name} 평가기관을 추가했어요`);
+    } else if (b.dataset.fa === 'save'){
+      const v = val(); if (!v.name){ tr.querySelector('.fn').focus(); return alert('평가법인명을 입력해주세요.'); }
+      ({ error } = await sb.from('appraisal_firms').update({ ...v, active: tr.querySelector('.fa').checked }).eq('id', id));
+      if (error) return alert(error.code === '23505' ? '같은 이름의 평가기관이 이미 있어요.' : '저장하지 못했어요: ' + error.message);
+      toast(`${v.name} 정보를 저장했어요`);
+    } else {
+      if (!confirm(`${f.name} 평가기관을 삭제할까요?`)) return;
+      ({ error } = await sb.from('appraisal_firms').delete().eq('id', id));
+      if (error) return alert(error.code === '23503' ? '이미 의뢰 내역이 있어 삭제할 수 없어요. "사용"을 꺼주세요.' : error.message);
+    }
+  } finally { b.disabled = false; }
+  if (document.activeElement && $('aFirms').contains(document.activeElement)) document.activeElement.blur();
   loadAppraisal();
 });
 
@@ -887,7 +923,8 @@ function apFaxPage(c, firm, purpose){
   const chunks = []; for (let k = 0; k < rows.length; k += AP_FAX_ROWS) chunks.push(rows.slice(k, k + AP_FAX_ROWS));
   if (!chunks.length) chunks.push([]);
   const total = chunks.length, logo = new URL('logo-sj.png', location.href).href;
-  const to = firm ? `<div class="to">수 신 : <b>${esc(firm.name)}</b> 귀중${firm.fax ? ` <span class="fx">(팩스 ${esc(firm.fax)})</span>` : ''}</div>` : '';
+  const to = firm ? `<table class="to"><tr><th rowspan="2">수 신</th><th>평가법인명</th><th>연락처</th><th>팩 스</th></tr>
+    <tr><td><b>${esc(firm.name)}</b> 귀중</td><td class="c">${esc(firm.phone || '')}</td><td class="c">${esc(firm.fax || '')}</td></tr></table>` : '';
   return chunks.map((chunk, pi) => {
     const last = pi === total - 1;
     const body = chunk.map((r, i) => `<tr><td class="c">${esc(r.sym)}</td><td>${esc(r.addr)}</td><td class="c">${esc(r.jimok)}</td><td class="r">${r.area === null || r.area === undefined ? '' : apFmt2(r.area)}</td><td class="c">${esc(r.note)}</td></tr>`).join('');
@@ -914,7 +951,13 @@ function apOpenFax(c){
   const miss = !st.staff_text && !st.contact_text;
   $('apFaxPanel').innerHTML = `<div class="ph"><h2>📠 감정평가 의뢰서 (팩스)</h2><button class="x" data-fx="close">✕</button></div>
     <div class="apsec" style="margin-top:6px"><div class="k">수신처 (체크한 기관마다 의뢰서가 기관마다 따로 인쇄되고, 물건이 많으면 여러 장으로 나뉩니다)</div>
-      ${reqs.length ? `<div class="checks" id="apFaxFirms">${reqs.map(r => `<label><input type="checkbox" value="${r.firm_id}" checked/> ${esc(apFirmName(r.firm_id))}</label>`).join('')}</div>` : ''}
+      ${reqs.length ? `<div id="apFaxFirms">${reqs.map(r => { const f = apFirms.find(x => x.id === r.firm_id) || {}; return `<div class="fxr" data-fid="${r.firm_id}">
+        <label><input type="checkbox" value="${r.firm_id}" checked/> ${esc(apFirmName(r.firm_id))}</label>
+        <input class="fp tel" maxlength="30" inputmode="tel" value="${esc(f.phone || '')}" placeholder="연락처" />
+        <input class="ff tel" maxlength="30" inputmode="tel" value="${esc(f.fax || '')}" placeholder="팩스" /></div>`; }).join('')}
+        <div class="muted" style="font-size:12.5px;margin-top:4px">연락처·팩스가 비어 있으면 여기서 바로 입력하세요.${isAdmin() ? ' 바꾼 번호는 평가기관 정보에도 저장됩니다.' : ' (이번 인쇄에만 쓰이며, 저장은 관리자 화면에서 합니다)'}</div>
+        <style>#apFaxFirms .fxr{ display:grid; grid-template-columns:minmax(0,1.3fr) 1fr 1fr; gap:6px; align-items:center; margin-bottom:6px; } #apFaxFirms .fxr label{ margin:0; display:flex; align-items:center; gap:6px; font-weight:700; } #apFaxFirms .fxr input.tel{ min-width:0; padding:6px 10px; min-height:36px; font-size:14px; }
+        @media (max-width:520px){ #apFaxFirms .fxr{ grid-template-columns:1fr 1fr; } #apFaxFirms .fxr label{ grid-column:1 / -1; } }</style></div>` : ''}
       <div class="checks" style="margin-top:6px"><label><input type="checkbox" id="apFaxNoTo" ${reqs.length ? '' : 'checked'}/> 수신처 없이 인쇄 (수신 표시 없이 1장)</label></div></div>
     <label>특이사항 (선택)</label><textarea id="apFaxPurpose" rows="3" maxlength="300" placeholder="평가의뢰서에 입력할 내용을 기재하세요"></textarea>
     <div class="apsec"><div class="k">${esc(c.scope)} 회신 연락처</div>
@@ -927,7 +970,7 @@ function apOpenFax(c){
 }
 $('apFaxPanel').addEventListener('change', (e) => { if (e.target.id === 'apFaxNoTo') document.querySelectorAll('#apFaxFirms input').forEach(i => { i.disabled = e.target.checked; }); });
 function apCloseFax(){ $('apFaxOv').style.display = 'none'; }
-$('apFaxPanel').addEventListener('click', (e) => {
+$('apFaxPanel').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-fx]'); if (!b) return;
   if (b.dataset.fx === 'close') return apCloseFax();
   const c = apCases.find(x => x.id === +$('apFaxPanel').dataset.cid); if (!c) return;
@@ -935,16 +978,26 @@ $('apFaxPanel').addEventListener('click', (e) => {
   const ids = noTo ? [] : [...document.querySelectorAll('#apFaxFirms input:checked')].map(i => +i.value);
   if (!noTo && !ids.length) return alert('수신처를 하나 이상 체크하거나, "수신처 없이 인쇄"를 체크해주세요.');
   const purpose = $('apFaxPurpose').value.trim();
-  const pages = ids.length ? ids.map(id => apFaxPage(c, apFirms.find(f => f.id === id) || { name: apFirmName(id), fax: '' }, purpose)) : [apFaxPage(c, null, purpose)];
+  const firmOf = (id) => {   // 다이얼로그에서 입력한 연락처·팩스를 우선 사용
+    const f = apFirms.find(x => x.id === id) || { id, name: apFirmName(id), phone: '', fax: '' }, row = document.querySelector(`#apFaxFirms .fxr[data-fid="${id}"]`);
+    return row ? { ...f, phone: apTel(row.querySelector('.fp').value), fax: apTel(row.querySelector('.ff').value) } : f;
+  };
+  const used = ids.map(firmOf);
+  if (isAdmin()){   // 관리자는 바꾼 번호를 평가기관 정보에도 저장
+    const ch = used.filter(u => { const f = apFirms.find(x => x.id === u.id); return f && ((f.phone || '') !== u.phone || (f.fax || '') !== u.fax); });
+    for (const u of ch){ const { error } = await sb.from('appraisal_firms').update({ phone: u.phone.slice(0, 30), fax: u.fax.slice(0, 30) }).eq('id', u.id); if (error){ alert(`${u.name} 번호를 저장하지 못했어요: ` + error.message); break; } }
+    if (ch.length){ toast(`평가기관 연락처·팩스 ${ch.length}곳을 저장했어요`); loadAppraisal(); }
+  }
+  const pages = used.length ? used.map(u => apFaxPage(c, u, purpose)) : [apFaxPage(c, null, purpose)];
   apPreview(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>탁상감정의뢰서 - ${esc(c.debtor_name)}</title>${AP_FONT_LINK}<style>
   @page{size:A4;margin:16mm 14mm}*{box-sizing:border-box}body{font-family:${AP_FONT};color:#000;font-size:14px;margin:0}
   .page{page-break-after:always}.page:last-child{page-break-after:auto}
   .hd{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:14px}h1{font-size:30px;margin:0;display:inline-block;border-bottom:3px solid #000;padding-bottom:2px;letter-spacing:1px}.logo{height:46px;width:auto}
-  .to{font-size:15px;margin:2px 0 10px}
+  table.to{width:100%;border-collapse:collapse;margin:2px 0 14px;font-size:15px}table.to th,table.to td{border:1px solid #000;padding:5px 8px}table.to th{font-weight:700;text-align:center;background:#fff}table.to tr:first-child th:first-child{width:9%;border-bottom:1px solid #000}table.to tr:first-child th:nth-child(3),table.to tr:first-child th:nth-child(4){width:24%}
   table.info{border-collapse:collapse;margin-bottom:16px}table.info th{text-align:left;font-weight:700;padding:3px 22px 3px 0;white-space:nowrap;font-size:15px}table.info th span{display:block;width:4em;white-space:nowrap}table.info th span.l3{letter-spacing:.3334em}table.info td{padding:3px 0;font-size:15px}
   table.items{width:100%;border-collapse:collapse}table.items th,table.items td{border:1px solid #000;padding:4px 8px;white-space:nowrap}table.items td:nth-child(2){white-space:normal}
   table.items th{background:#fff;font-weight:700;text-align:center;border-bottom:2px solid #000}.c{text-align:center}.r{text-align:right}tr{page-break-inside:avoid}
-  table.items tr.sum td{font-weight:700;border-top:2px solid #000}.to .fx{font-size:13px;color:#333}.pg{text-align:center;color:#444;font-size:12px;margin-top:16px}.cont{margin-top:8px;color:#444;font-size:12px;text-align:right}.purpose{margin-top:22px;font-size:15px;font-weight:700;white-space:pre-wrap}
+  table.items tr.sum td{font-weight:700;border-top:2px solid #000}.pg{text-align:center;color:#444;font-size:12px;margin-top:16px}.cont{margin-top:8px;color:#444;font-size:12px;text-align:right}.purpose{margin-top:22px;font-size:15px;font-weight:700;white-space:pre-wrap}
   </style></head><body>${pages.join('')}</body></html>`, '탁상감정의뢰서', `탁상감정의뢰서_${c.debtor_name}_${apCaseNo(c)}`);
   apCloseFax();
 });
