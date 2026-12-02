@@ -97,21 +97,33 @@ function dbRule(cond){
 }
 // 건전성 분류는 월말 기준: 도래일이 속한 달의 마지막 날 (영업일 무관)
 const dbEom = (iso) => { const d = new Date(iso + 'T12:00:00Z'); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).toISOString().slice(0, 10); };
-// 내부연체기준일(=미납일 익일)에서 n개월 뒤 납입일의 '영업일 익일'
-const dbOwnNext = (own, n) => dbBizNextDay(dbAddM(dbAddD(own, -1), n));
+// 원래 약정 납입일 찾기: 내부연체기준일 = 납입일(휴일이면 다음 영업일)의 다음날. 예) 11.28(토) → 11.30(월) → 12.01
+// 휴일 때문에 밀린 경우 하루 전이 납입일이 아니므로, 상환기일의 '일'(납입일과 같다고 봄)로 거슬러 찾는다
+function dbOwnBase(own, mat){
+  const d0 = dbAddD(own, -1); if (!mat) return d0;
+  const day = Number(mat.slice(8, 10));
+  for (let k = 0; k < 10; k++){
+    const x = dbAddD(d0, -k), xd = Number(x.slice(8, 10)), last = Number(dbEom(x).slice(8, 10));
+    if (xd === day || (day > last && xd === last)) return x;
+    if (k && !dbIsHol(x)) break;   // 영업일을 지나치면 그만 (휴일로 밀린 구간만 거슬러 봄)
+  }
+  return d0;
+}
+// 원래 납입일에서 n개월 뒤 납입일의 '영업일 익일'
+const dbOwnNext = (own, n, mat) => dbBizNextDay(dbAddM(dbOwnBase(own, mat), n));
 // 실제 날짜 계산: 금감원연체일자(없으면 대출 조건·상환기일로 추정 — 5개 기준 중 빠른 날) +1/+3개월 말일,
 // 타행(타행연체일자 +3개월 신용정보 등록) 말일과 비교해 빠른 날
 function dbCalc(cond, own, ob, fss, mat){
   const r = dbRule(cond), out = { why: r.why, start: fss || '', est: false, byMat: false, cau: '', fix: '', acc: '', obFix: '' };
   const matNext = mat ? dbBizNextDay(mat) : '';
   if (!out.start){
-    const cand = own ? (r.start ? dbOwnNext(own, r.start) : own) : '';
+    const cand = own ? (r.start ? dbOwnNext(own, r.start, mat) : own) : '';
     if (matNext && (!cand || matNext < cand) && (own || matNext <= kstToday())){ out.start = matNext; out.byMat = true; }
     else out.start = cand;
     out.est = !!out.start;
   }
   if (out.start){ out.cau = dbEom(dbAddM(out.start, 1)); out.fix = dbEom(dbAddM(out.start, 3)); }
-  if (own && r.acc !== null){ const a = dbOwnNext(own, r.acc); if (!matNext || a < matNext) out.acc = a; }   // 만기가 먼저 오면 기한이익상실 대상 아님
+  if (own && r.acc !== null){ const a = dbOwnNext(own, r.acc, mat); if (!matNext || a < matNext) out.acc = a; }   // 만기가 먼저 오면 기한이익상실 대상 아님
   if (ob){ out.obFix = dbEom(dbAddM(ob, 3)); if (!out.fix || out.obFix < out.fix) out.fix = out.obFix; }
   if (out.cau && out.fix && out.cau >= out.fix) out.cau = '';   // 타행 신용정보 등록이 먼저면 요주의를 거치지 않고 바로 하향
   return out;
@@ -543,7 +555,7 @@ function dbOpenForm(id){
     <div class="dbfs"><div class="t">⏱ 연체 · 기한이익상실 <span class="muted" style="font-weight:400">(기한이익상실일은 미래 날짜 = 예정일)</span></div>
       <div class="row"><div><label>내부연체기준일 <span class="muted" style="font-weight:400">(비워도 돼요)</span></label><input id="dfSince" type="date" /></div><div><label>타행연체일자 <span class="muted" style="font-weight:400">(빠르면 건전성에 영향)</span></label><input id="dfOb" type="date" /></div></div>
       <div class="row"><div><label>금감원연체일자 <span class="muted" style="font-weight:400">(연체자명부 · 건전성 기준)</span></label><input id="dfFss" type="date" /></div><div><label>기한이익상실일</label><input id="dfAccel" type="date" /></div></div>
-      <div class="hint">건전성은 금감원연체일자 기준이에요. 비워두면 자동 계산 때 대출 조건과 상환기일로 추정해요(차기 납입일과 상환기일 익일 중 빠른 날). 내부연체기준일은 미납된 납입일의 다음날이에요.</div></div>
+      <div class="hint">건전성은 금감원연체일자 기준이에요. 비워두면 자동 계산 때 대출 조건과 상환기일로 추정해요(차기 납입일과 상환기일 익일 중 빠른 날). 내부연체기준일은 미납된 납입일의 다음날이에요(납입일이 휴일이면 다음 영업일의 다음날, 예: 11.28(토) → 12.01).</div></div>
     <div class="dbfs"><div class="t">🏷 건전성 분류 <span class="muted" style="font-weight:400">(분류일은 미래 날짜 = 예정일)</span></div>
       <div class="row"><div><label>현재 자산건전성</label><select id="dfCls"><option value="">(미분류)</option>${DB_CLASSES.map(k => `<option>${k}</option>`).join('')}</select></div><div></div></div>
       <div class="row"><div><label>요주의 분류일 <span class="muted" style="font-weight:400">(예정)</span></label><input id="dfCau" type="date" /></div><div><label>고정이하 분류일 <span class="muted" style="font-weight:400">(예정)</span></label><input id="dfFix" type="date" /></div></div>
