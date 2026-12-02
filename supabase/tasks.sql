@@ -1005,3 +1005,6 @@ alter table public.debt_cases
 
 -- 권리침해사항: [{kind: 압류|가압류|강제경매|기타, amount: 원, note}] 목록. 목록·상세·출력물에 표시
 alter table public.debt_cases add column if not exists rights_issues jsonb check (rights_issues is null or jsonb_typeof(rights_issues) = 'array');
+
+-- 현황판 규제유동성비율 전년말 기준값(%): 유동성 타일·상세의 전년말 표시에 사용. ⚙ 목표·전년말에서 관리자가 입력
+alter table public.perf_year add column if not exists prev_liq numeric(6,2) check (prev_liq is null or prev_liq >= 0);

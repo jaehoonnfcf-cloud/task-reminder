@@ -200,6 +200,7 @@ function pfMetric(k, c){
     m.rows = perfLiq.filter(x => x.base_date <= cur.base_date).slice(-20).map(x => ({ d: x.base_date, v: lqRatio(x) }));
     m.cur = lqRatio(cur); const pm = lqAt(lqMonthEnd(perfSel)), pq = lqAt(lqQuarterEnd(perfSel));
     m.pmRow = pm; m.pqRow = pq; m.dPrev = pm ? m.cur - lqRatio(pm) : null; m.dYear = pq ? { v: m.cur - lqRatio(pq), pct: null, base: lqRatio(pq) } : null;
+    m.yEnd = has(Y.prev_liq) ? { v: m.cur - Number(Y.prev_liq), base: Number(Y.prev_liq) } : null;   // 전년말 기준값(⚙ 목표·전년말에서 입력)
   }
   return m;
 }
@@ -228,7 +229,8 @@ function pfTileBottom(m){
     return row('목표까지', left === null ? '-' : left > 0 ? `<span class="bd">${pfNm(left, 2)}%p 초과</span>` : `<span class="gd">${pfNm(-left, 2)}%p 이내</span>`) + row('전년말', m.dYear ? `${pfNm(m.dYear.base, 2)}%` : '-');
   }
   const gap = Number(m.curRow.asset) - Number(m.curRow.debt);   // 유동성 GAP = 유동자산 − 유동부채 (음수는 △)
-  return row('유동자산', lqM(m.curRow.asset)) + row('유동부채', lqM(m.curRow.debt)) + row('유동성 GAP', `<span class="${gap >= 0 ? 'gd' : 'bd'}">${gap < 0 ? '△' : ''}${lqM(Math.abs(gap))}</span>`);
+  return row('유동자산', lqM(m.curRow.asset)) + row('유동부채', lqM(m.curRow.debt)) + row('유동성 GAP', `<span class="${gap >= 0 ? 'gd' : 'bd'}">${gap < 0 ? '△' : ''}${lqM(Math.abs(gap))}</span>`)
+    + row('전년말', m.yEnd ? `${pfNm(m.yEnd.base, 2)}% <span class="${pfDeltaCls(m, m.yEnd.v)}">(${pfSg(m.yEnd.v, '%p', 2)})</span>` : '-');
 }
 function pfTile(m, sel, adm){
   const st = pfStatus(m), c = m.color;
@@ -260,6 +262,7 @@ function pfSide(m, adm){   // 차트 위의 값 칩: 선택한 지표의 현재�
   if (m.k === 'liq'){
     const cmp = (l, row, end) => !row ? chip(l, `<span class="fl">${adm ? `자료 필요 (${pfMd(end).replace(' ', '')})` : '-'}</span>`) : chip(`${l} <em class="pfem">${pfMd(row.base_date).replace(' ', '')}</em>`, `${pfNm(lqRatio(row), 2)}%`);
     h += cmp('전월말', m.pmRow, lqMonthEnd(perfSel)) + cmp('전분기말', m.pqRow, lqQuarterEnd(perfSel));
+    h += m.yEnd ? chip('전년말', `${pfNm(m.yEnd.base, 2)}% <span class="${pfDeltaCls(m, m.yEnd.v)}">(${pfSg(m.yEnd.v, '%p', 2)})</span>`) : '';
     if (m.curRow.base_date !== perfSel) h += chip('기준일', `${pfMd(m.curRow.base_date).replace(' ', '')} <span class="bd">(선택일 입력 없음)</span>`);
     h += `<button class="btn small" data-pf="goliq" style="align-self:center">💧 유동성관리 열기</button>`;
     if (adm) h += `<button class="btn small" data-pf="liq" style="align-self:center" title="유동성관리에 보고서를 올리지 못한 날짜만 직접 넣어요">빠진 날짜 직접 입력·수정</button>`;
@@ -362,8 +365,8 @@ function renderPerf(){
     <tr><td class="l">본 점</td><td>${pfE(Y.dep_hq_t)}</td><td>${pfE(r.dep_hq)}</td>${cell(dif(Y.dep_hq_t, r.dep_hq))}<td>${pfE(Y.loan_hq_t)}</td><td>${pfE(r.loan_hq)}</td>${cell(dif(Y.loan_hq_t, r.loan_hq))}<td></td><td></td></tr>
     <tr><td class="l">지 점</td><td>${pfE(Y.dep_br_t)}</td><td>${pfE(r.dep_br)}</td>${cell(dif(Y.dep_br_t, r.dep_br))}<td>${pfE(Y.loan_br_t)}</td><td>${pfE(r.loan_br)}</td>${cell(dif(Y.loan_br_t, r.loan_br))}<td></td><td></td></tr>
     <tr class="sum"><td class="l" style="background:#fff6d6">합 산</td><td>${pfE(dTot)}</td><td>${pfE(c.dep)}</td>${cell(dTot === null ? '' : dTot - c.dep)}<td>${pfE(lTot)}</td><td>${pfE(c.loan)}</td>${cell(lTot === null ? '' : lTot - c.loan)}<td>${dT === null ? '-' : pfP(dT) + '%'}</td><td class="${ok ? 'g' : 'd'}">${pfP(dd)}%</td></tr></tbody></table></div>`;
-  const note = (has(Y.prev_dep) || has(Y.prev_loan) || has(Y.prev_delinq))
-    ? `※ ${yr - 1}년말 수신 ${pfE(Y.prev_dep)}, 여신 ${pfE(Y.prev_loan)}, 연체율 ${has(Y.prev_delinq) ? pfP(Y.prev_delinq) + '%' : '-'}` : (adm ? `※ ${yr - 1}년말 기준값은 “⚙ 목표·전년말”에서 입력해주세요.` : '');
+  const note = (has(Y.prev_dep) || has(Y.prev_loan) || has(Y.prev_delinq) || has(Y.prev_liq))
+    ? `※ ${yr - 1}년말 수신 ${pfE(Y.prev_dep)}, 여신 ${pfE(Y.prev_loan)}, 연체율 ${has(Y.prev_delinq) ? pfP(Y.prev_delinq) + '%' : '-'}${has(Y.prev_liq) ? `, 규제유동성비율 ${pfNm(Y.prev_liq, 2)}%` : ''}` : (adm ? `※ ${yr - 1}년말 기준값은 “⚙ 목표·전년말”에서 입력해주세요.` : '');
   const noGoal = !perfYears[yr] ? `<div class="pfnote" style="margin-top:12px">${adm ? `${yr}년 목표가 아직 없어요. “⚙ 목표·전년말”에서 연 1회 설정하면 달성률이 표시돼요.` : `${yr}년 목표가 아직 설정되지 않았어요.`}</div>` : '';
   el.innerHTML = `<div class="pfcard">
     <div class="pfh"><b>📊 여수신 현황</b><span class="pftag">${pfMd(r.base_date)}(${pfDow(r.base_date)}) 기준</span><span class="m" style="color:var(--muted);font-size:13px">단위: 억원, %</span><span class="sp"></span>
@@ -440,6 +443,7 @@ function pfOpenTg(year){
     <div class="pfsub" style="margin-top:16px;font-weight:800;color:#44546f">전년말 기준값 (각주·전년말 대비에 사용)</div>
     <div class="pfform"><div><label>전년말 수신 합계 (억원)</label><input id="pgPDep" inputmode="numeric" placeholder="0" /></div><div><label>전년말 여신 합계 (억원)</label><input id="pgPLoan" inputmode="numeric" placeholder="0" /></div></div>
     <label>전년말 연체율 (%)</label><input id="pgPDq" inputmode="decimal" placeholder="예: 3.56" style="max-width:200px;text-align:right;font-weight:700" />
+    <label>전년말 규제유동성비율 (%)</label><input id="pgPLq" inputmode="decimal" placeholder="예: 121.93" style="max-width:200px;text-align:right;font-weight:700" />
     <div class="acts" style="margin-top:20px"><button class="btn primary" data-g="save" style="min-height:44px;padding:8px 26px">저장</button><button class="btn" data-g="close" style="min-height:44px">취소</button></div>`;
   $('pgYear').value = y;
   const fill = () => {
@@ -447,6 +451,7 @@ function pfOpenTg(year){
     $('pgDepHq').value = c(Y.dep_hq_t); $('pgDepBr').value = c(Y.dep_br_t); $('pgLoanHq').value = c(Y.loan_hq_t); $('pgLoanBr').value = c(Y.loan_br_t); $('pgOrigHq').value = c(Y.orig_hq_t); $('pgOrigBr').value = c(Y.orig_br_t);
     $('pgDq').value = Y.delinq_t === null || Y.delinq_t === undefined ? '' : Number(Y.delinq_t).toFixed(2);
     $('pgPDep').value = c(Y.prev_dep); $('pgPLoan').value = c(Y.prev_loan); $('pgPDq').value = Y.prev_delinq === null || Y.prev_delinq === undefined ? '' : Number(Y.prev_delinq).toFixed(2);
+    $('pgPLq').value = Y.prev_liq === null || Y.prev_liq === undefined ? '' : Number(Y.prev_liq).toFixed(2);
   };
   fill(); $('pgYear').onchange = fill;
   ['pgDepHq', 'pgDepBr', 'pgLoanHq', 'pgLoanBr', 'pgOrigHq', 'pgOrigBr', 'pgPDep', 'pgPLoan'].forEach(id => { $(id).oninput = () => { $(id).value = pfEfmt($(id).value); }; });
@@ -459,7 +464,7 @@ $('pfTgPanel').addEventListener('click', async (ev) => {
   const year = +$('pgYear').value;
   if (!year || year < 2000 || year > 2100) return alert('연도를 확인해주세요.');
   const row = { year, dep_hq_t: pfEin($('pgDepHq').value), dep_br_t: pfEin($('pgDepBr').value), loan_hq_t: pfEin($('pgLoanHq').value), loan_br_t: pfEin($('pgLoanBr').value), orig_hq_t: pfEin($('pgOrigHq').value), orig_br_t: pfEin($('pgOrigBr').value), delinq_t: pfDec($('pgDq').value),
-    prev_dep: pfEin($('pgPDep').value), prev_loan: pfEin($('pgPLoan').value), prev_delinq: pfDec($('pgPDq').value), updated_by: me, updated_at: new Date().toISOString() };
+    prev_dep: pfEin($('pgPDep').value), prev_loan: pfEin($('pgPLoan').value), prev_delinq: pfDec($('pgPDq').value), prev_liq: pfDec($('pgPLq').value), updated_by: me, updated_at: new Date().toISOString() };
   b.disabled = true;
   const { error } = await sb.from('perf_year').upsert(row, { onConflict: 'year' });
   b.disabled = false;
