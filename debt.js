@@ -252,12 +252,11 @@ function dbNext(c){
   .dbnx{ font-size:13.5px; font-weight:700; line-height:1.4; } .dbnx small{ display:block; font-size:12px; font-weight:500; color:var(--muted); }
   .dbnx.over{ color:var(--danger); } .dbnx.today{ color:var(--warn); } .dbnx.soon{ color:var(--accent); } .dbnx.none{ color:var(--muted); font-weight:600; }
   .dbPanel{ max-width:760px !important; }
-  /* 넓은 화면: 채권 상세를 공통업무 상세처럼 오른쪽 서랍으로 (목록은 그대로 보이고 클릭한 행은 강조) */
-  @media (min-width:1200px){
-    body.db-dock #dbDetailOv{ position:fixed; inset:auto; top:20px; right:20px; bottom:20px; width:480px; padding:0; background:transparent; overflow:visible; z-index:50; }
-    body.db-dock #dbDetailOv .panel{ max-width:none !important; width:100%; height:100%; margin:0; overflow-y:auto; border-radius:26px; padding:24px 22px; box-shadow:0 16px 50px rgba(60,45,20,.25); border:1px solid #e9e3d6; }
-    body.db-dock #dbFormOv{ z-index:60 !important; }
-  }
+  /* 채권 상세: 팝업이 아니라 목록 자리에 전체 화면으로 (← 목록으로 버튼으로 돌아감) */
+  #debtMain.db-page > :not(#dbDetailOv){ display:none !important; }
+  #debtMain.db-page #dbDetailOv{ display:block; position:static; inset:auto; padding:0; background:transparent; overflow:visible; z-index:auto; }
+  #debtMain.db-page #dbDetailPanel{ max-width:none !important; margin:0; box-shadow:var(--sh); }
+  .dbback{ display:flex; align-items:center; gap:10px; margin-bottom:12px; } .dbback .btn{ min-height:40px; font-weight:700; }
   .dbrow.sel{ box-shadow:0 0 0 2px #ecc57a, var(--sh); }
   .dbinfo{ margin-top:14px; display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px 18px; }
   .dbinfo .k{ font-size:12px; color:var(--muted); font-weight:600; } .dbinfo .v{ font-size:15px; font-weight:600; margin-top:2px; word-break:break-word; }
@@ -288,7 +287,7 @@ function dbNext(c){
   d.innerHTML = `<div class="ov" id="dbDetailOv"><div class="panel dbPanel" id="dbDetailPanel"></div></div>
     <div class="ov" id="dbFormOv" style="z-index:30"><div class="panel" style="max-width:520px" id="dbFormPanel"></div></div>`;
   document.body.appendChild(d);
-  $('dbDetailOv').addEventListener('click', (e) => { if (e.target === $('dbDetailOv')) dbCloseDetail(); });
+  $('dbDetailOv').addEventListener('click', (e) => { if (e.target === $('dbDetailOv') && !$('dbDetailOv').closest('.db-page')) dbCloseDetail(); });
   $('dbFormOv').addEventListener('click', (e) => { if (e.target === $('dbFormOv')) dbCloseForm(); });
 })();
 
@@ -430,11 +429,24 @@ async function dbAfterLogChange(caseId){
   }
   await loadDebt();
 }
-const dbDockOn = () => window.matchMedia('(min-width:1200px)').matches;
 const dbMarkSel = () => document.querySelectorAll('#dbList .dbrow').forEach(r => r.classList.toggle('sel', +r.dataset.db === debtOpenId));
-function dbOpenDetail(id){ debtOpenId = id; dbLogEdit = null; renderDbDetail(); $('dbDetailOv').style.display = 'block'; const d = dbDockOn(); document.body.classList.toggle('db-dock', d); document.body.style.overflow = d ? '' : 'hidden'; dbMarkSel(); if (d) $('dbDetailPanel').scrollTop = 0; }
-function dbCloseDetail(){ debtOpenId = null; dbLogEdit = null; $('dbDetailOv').style.display = 'none'; document.body.classList.remove('db-dock'); document.body.style.overflow = $('dbFormOv').style.display === 'block' ? 'hidden' : ''; dbMarkSel(); }
-window.addEventListener('resize', () => { if (debtOpenId != null && $('dbDetailOv') && $('dbDetailOv').style.display === 'block'){ const d = dbDockOn(); document.body.classList.toggle('db-dock', d); document.body.style.overflow = d || $('dbFormOv').style.display !== 'block' ? (d ? '' : 'hidden') : 'hidden'; } });
+// 상세는 연체채권 화면 안에서 목록을 대신해 전체 화면으로 보여준다. 닫으면 목록의 원래 스크롤 위치로 돌아간다
+let dbListScroll = 0;
+function dbOpenDetail(id){
+  const main = $('debtMain'), ov = $('dbDetailOv'), first = !main.classList.contains('db-page');
+  if (first) dbListScroll = window.scrollY;
+  debtOpenId = id; dbLogEdit = null;
+  if (ov.parentNode !== main) main.appendChild(ov);
+  main.classList.add('db-page'); ov.style.display = 'block'; document.body.style.overflow = '';
+  renderDbDetail(); dbMarkSel();
+  window.scrollTo(0, Math.max(0, main.getBoundingClientRect().top + window.scrollY - 12));
+}
+function dbCloseDetail(){
+  debtOpenId = null; dbLogEdit = null; $('dbDetailOv').style.display = 'none';
+  const main = $('debtMain'), was = main.classList.contains('db-page'); main.classList.remove('db-page');
+  document.body.style.overflow = $('dbFormOv').style.display === 'block' ? 'hidden' : ''; dbMarkSel();
+  if (was) window.scrollTo(0, dbListScroll);
+}
 document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || !$('dbDetailOv') || $('dbDetailOv').style.display !== 'block' || $('dbFormOv').style.display === 'block') return; dbCloseDetail(); });
 function renderDbDetail(){
   const c = dbFind(debtOpenId);
@@ -446,7 +458,7 @@ function renderDbDetail(){
   // 작성 중인 이력은 다시 그려도 유지 (수정을 막 시작한 때만 기존 값으로 채움)
   const curDir = document.querySelector('input[name=dbLogDirR]:checked');
   const keep = fresh ? { d: editing.body, date: editing.log_date, kind: editing.kind, dir: editing.direction || '발신', an: editing.action_note || '', ad: editing.action_date || '' } : { d: ($('dbLogBody') || {}).value || '', date: ($('dbLogDate') || {}).value || kstToday(), kind: cur ? cur.value : '전화', dir: curDir ? curDir.value : '발신', an: ($('dbLogAN') || {}).value || '', ad: ($('dbLogAD') || {}).value || '' };
-  $('dbDetailPanel').innerHTML = `<div class="ph"><h2><span class="chip sc-${esc(c.scope)}">${esc(c.scope)}</span> ${esc(c.debtor_name)} ${dbDaysTag(c)}</h2><button class="x" data-d="close">✕</button></div>
+  $('dbDetailPanel').innerHTML = `<div class="dbback"><button class="btn" data-d="close">← 목록으로</button></div><div class="ph"><h2><span class="chip sc-${esc(c.scope)}">${esc(c.scope)}</span> ${esc(c.debtor_name)} ${dbDaysTag(c)}</h2></div>
     ${arch ? `<div class="dbarch">🗑 <b>보관된 채권</b>이에요 — ${esc(String(c.deleted_at).slice(0, 10))} · ${esc(nameOf(c.deleted_by))}<div>사유: ${esc(c.delete_reason || '-')}</div></div>` : ''}
     ${dbSpecial(c) ? `<div class="dbcur"><span class="k">채권구분</span>${dbClassChip(c)}</div><div style="margin-top:10px">${dbMileHtml(c, true)}</div>` : `
     <div class="dbgrp"><div class="gt">⏱ 연체 · 기한이익상실</div><div class="dbov2">
@@ -625,7 +637,7 @@ function dbOpenForm(id){
   $('dbFormOv').style.display = 'block'; document.body.style.overflow = 'hidden';
   setTimeout(() => { try { $('dfName').focus(); } catch (x) {} }, 50);
 }
-function dbCloseForm(){ $('dbFormOv').style.display = 'none'; debtFormId = null; document.body.style.overflow = $('dbDetailOv').style.display === 'block' && !document.body.classList.contains('db-dock') ? 'hidden' : ''; }
+function dbCloseForm(){ $('dbFormOv').style.display = 'none'; debtFormId = null; document.body.style.overflow = ''; }
 $('dbFormPanel').addEventListener('click', async (ev) => {
   const b = ev.target.closest('[data-f]'); if (!b) return;
   if (b.dataset.f === 'close') return dbCloseForm();
