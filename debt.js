@@ -64,7 +64,7 @@ const dbShortDate = (iso) => iso ? iso.slice(2).replace(/-/g, '.') : '';
 //    · 분할원금 미상환 → 분할원금상환기일(base) / 만기 미상환 → 만기일(base) / 기한이익상실일
 //    · 이자납입주기 6개월 미만 → 차기 납입일(base + 주기)   예) 3개월납 7.1 미납 → 10.1 연체기산
 //    · 이자납입주기 6개월 이상 → 이자납입일 + 3개월
-// 2) 분류: 연체기산일 +1개월 요주의, +3개월 고정이하 (분류는 월말 기준으로 반영)   예) 10.1 기산 → 11월말 요주의, 1월말 고정
+// 2) 분류: 연체기산일 +1개월 요주의, +3개월 고정이하 → 날짜는 그 달 말일로 잡는다   예) 10.1 기산 → 11월말 요주의, 1월말 고정
 // 3) 타행 연체: 타행 연체기산일 +3개월에 신용정보(은행연합회 '대출원금이자연체')로 등록 → 그 달 분류에서 하향.
 //    등록 내용상 1,500만원 이상·3개월 이상 연체면 우리 조합 총대출 고정이하(조합 총대출 300만원 이하는 요주의 가능), 그 미만은 요주의
 // 4) 기한이익상실(당연상실, 영업일의 익일): 일반 = 차기 이자일/분할상환기일, 주택담보 가계자금 = +1개월 유예,
@@ -91,13 +91,15 @@ function dbRule(cond){
   else if (cycle < 6){ start = cycle; why = `일시상환 · 이자 ${cycle}개월납 → 차기 납입일(미납일 +${cycle}개월)부터 연체기산`; }
   else { start = 3; why = `일시상환 · 이자 ${cycle}개월납 → 이자납입일 +3개월부터 연체기산`; }
   if (acc !== null && acc < start){ start = acc; why += ` (기한이익상실이 더 빨라 +${acc}개월)`; }
-  return { start, acc, why: `${why} → 요주의 미납일 +${start + 1}개월, 고정이하 +${start + 3}개월` };
+  return { start, acc, why: `${why} → 요주의 미납일 +${start + 1}개월, 고정이하 +${start + 3}개월 (각각 그 달 말일)` };
 }
+// 건전성 분류는 월말 기준: 도래일이 속한 달의 마지막 날 (영업일 무관)
+const dbEom = (iso) => { const d = new Date(iso + 'T12:00:00Z'); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).toISOString().slice(0, 10); };
 // 실제 날짜 계산: 자체(내부연체기준일) 기준과 타행(타행연체일자 +3개월 신용정보 등록) 기준 중 빠른 날
 function dbCalc(cond, own, ob){
   const r = dbRule(cond), out = { why: r.why, start: '', cau: '', fix: '', acc: '', obFix: '' };
-  if (own){ out.start = dbAddM(own, r.start); out.cau = dbAddM(own, r.start + 1); out.fix = dbAddM(own, r.start + 3); if (r.acc !== null) out.acc = dbBizNextDay(dbAddM(own, r.acc)); }
-  if (ob){ out.obFix = dbAddM(ob, 3); if (!out.fix || out.obFix < out.fix) out.fix = out.obFix; }
+  if (own){ out.start = dbAddM(own, r.start); out.cau = dbEom(dbAddM(own, r.start + 1)); out.fix = dbEom(dbAddM(own, r.start + 3)); if (r.acc !== null) out.acc = dbBizNextDay(dbAddM(own, r.acc)); }
+  if (ob){ out.obFix = dbEom(dbAddM(ob, 3)); if (!out.fix || out.obFix < out.fix) out.fix = out.obFix; }
   if (out.cau && out.fix && out.cau >= out.fix) out.cau = '';   // 타행 신용정보 등록이 먼저면 요주의를 거치지 않고 바로 하향
   return out;
 }
@@ -398,7 +400,7 @@ function renderDbDetail(){
     ${dbSpecial(c) ? `<div class="dbcur"><span class="k">채권구분</span>${dbClassChip(c)}</div><div style="margin-top:10px">${dbMileHtml(c, true)}</div>` : `
     <div class="dbgrp"><div class="gt">⏱ 연체 · 기한이익상실</div><div class="dbov2">
       <div><div class="k">내부연체기준일</div><div class="v">${c.overdue_since ? esc(c.overdue_since) : '<span class="muted">미입력</span>'}</div></div>
-      <div><div class="k">타행연체일자</div><div class="v">${c.other_bank_since ? `${esc(c.other_bank_since)}${dbOtherEarly(c) ? `<div class="dbacc done" style="font-size:13px">+3개월(${esc(dbAddM(c.other_bank_since, 3))}) 신용정보 등록 시 하향</div>` : ''}` : '<span class="muted">없음</span>'}</div></div>
+      <div><div class="k">타행연체일자</div><div class="v">${c.other_bank_since ? `${esc(c.other_bank_since)}${dbOtherEarly(c) ? `<div class="dbacc done" style="font-size:13px">+3개월(${esc(dbAddM(c.other_bank_since, 3))}) 신용정보 등록 → ${esc(dbEom(dbAddM(c.other_bank_since, 3)).slice(5).replace('-', '/'))} 하향</div>` : ''}` : '<span class="muted">없음</span>'}</div></div>
       <div><div class="k">연체일수</div><div class="v">${closed || !dbHasSince(c) ? '-' : dbDays(c) < 0 ? `연체 전 (D${dbDays(c)})` : `${dbDays(c).toLocaleString('ko-KR')}일`}</div></div>
       <div>${dbAccelHtml(c, true)}</div></div></div>
     <div class="dbgrp"><div class="gt">🏷 건전성 분류</div><div class="dbcur" style="margin-top:0"><span class="k">현재</span>${dbClassChip(c)}${dbNextMsg(c)}</div><div style="margin-top:10px">${dbMileHtml(c, true)}</div>
@@ -530,7 +532,7 @@ function dbOpenForm(id){
       <div class="row"><div><label>현재 자산건전성</label><select id="dfCls"><option value="">(미분류)</option>${DB_CLASSES.map(k => `<option>${k}</option>`).join('')}</select></div><div></div></div>
       <div class="row"><div><label>요주의 분류일 <span class="muted" style="font-weight:400">(예정)</span></label><input id="dfCau" type="date" /></div><div><label>고정이하 분류일 <span class="muted" style="font-weight:400">(예정)</span></label><input id="dfFix" type="date" /></div></div>
       <button type="button" class="btn small" id="dfAuto" style="margin-top:10px">⚡ 대출 조건·연체기준일로 자동 계산</button>
-      <div class="hint">내부연체기준일(미납된 납입기일)로 금감원 연체기산일을 구해 +1개월 요주의, +3개월 고정이하를 채우고, 타행연체일자가 있으면 +3개월(신용정보 등록)과 비교해 빠른 날로 고정이하를 잡아요. 실제 분류는 월말 기준으로 반영돼요. 참고용이니 전산 연체자명부의 금감원기준연체일자와 맞춰 보세요.</div></div>
+      <div class="hint">내부연체기준일(미납된 납입기일)로 금감원 연체기산일을 구해 +1개월 요주의, +3개월 고정이하를 채우고, 타행연체일자가 있으면 +3개월(신용정보 등록)과 비교해 빠른 날로 고정이하를 잡아요. 분류일은 그 달 말일로 잡아요. 참고용이니 전산 연체자명부의 금감원기준연체일자와 맞춰 보세요.</div></div>
     </div>
     <div class="row"><div><label>담당자</label><select id="dfAsg"><option value="">(지정 안 함)</option>${staff.map(m => `<option value="${esc(m.email)}" ${m.email === asg ? 'selected' : ''}>${esc(m.name || m.email)}</option>`).join('')}</select></div><div></div></div>
     <label>관리내역</label><textarea id="dfMgN" rows="2" maxlength="500" placeholder="예: 담보물 재감정 의뢰, 채무자 면담 결과 등"></textarea>
