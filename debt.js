@@ -161,8 +161,8 @@ const dbHasProv = (c) => c.prov_caution !== null && c.prov_caution !== undefined
 function dbProvHtml(c, k){
   if (!dbHasProv(c)) return '';
   const pc = Number(c.prov_caution || 0), pf = Number(c.prov_fixed || 0);
-  if (k === 'caution') return c.prov_caution === null || c.prov_caution === undefined ? '' : `<span class="pv">충당 +${esc(dbWon(pc))}</span>`;
-  return `<span class="pv">${pc && pf ? `<span>+${esc(dbWon(pf))}</span> ` : ''}<span>누적 <em>${esc(dbWon(pc + pf))}</em></span></span>`;
+  if (k === 'caution') return c.prov_caution === null || c.prov_caution === undefined ? '' : `<span class="pv"><span class="pk">추가충당</span><b>+${esc(dbWon(pc))}</b></span>`;
+  return `<span class="pv"><span class="pk">추가충당 누적${pc && pf ? ` <span>(+${esc(dbWon(pf))})</span>` : ''}</span><b>${esc(dbWon(pc + pf))}</b></span>`;
 }
 function dbMileHtml(c, big){
   if (dbSpecial(c)) return `<div class="dbsp ${big ? 'big' : ''}"><span class="l">특수채권편입일자</span><b>${c.special_date ? esc(c.special_date) : '<span class="muted">미입력</span>'}</b>${c.special_date && dbSpDays(c) >= 0 ? `<span class="bd">편입 ${dbSpDays(c).toLocaleString('ko-KR')}일 경과</span>` : ''}</div>`;
@@ -236,8 +236,10 @@ function dbNext(c){
   .dbm.none{ border-style:dashed; background:transparent; } .dbm.none b{ color:var(--muted); font-weight:600; }
   .dbm.fut .bd{ color:var(--mc); } .dbm.nx{ background:var(--mb); border-color:var(--mc); } .dbm.nx .bd{ color:var(--mc); font-size:12.5px; font-weight:800; }
   .dbm.past{ background:#f6f7fb; } .dbm.past b{ color:#5a6172; } .dbm.past .bd{ color:#5a6172; }
-  .dbm .pv{ margin-top:3px; padding-top:3px; border-top:1px dashed color-mix(in srgb, var(--mc) 35%, transparent); font-size:11.5px; font-weight:700; color:#5a6172; display:flex; flex-wrap:wrap; gap:0 6px; } .dbm .pv > span{ white-space:nowrap; } .dbm .pv em{ font-style:normal; font-weight:800; color:var(--mc); }
-  .dbms.big .dbm .pv{ font-size:13px; }
+  .dbm .pv{ margin-top:4px; padding-top:4px; border-top:1px dashed color-mix(in srgb, var(--mc) 35%, transparent); display:flex; flex-direction:column; gap:0; }
+  .dbm .pv .pk{ font-size:11px; font-weight:700; color:var(--muted); } .dbm .pv .pk span{ color:#5a6172; white-space:nowrap; }
+  .dbm .pv b{ font-size:13.5px; font-weight:800; color:var(--mc); font-variant-numeric:tabular-nums; letter-spacing:-.01em; }
+  .dbms.big .dbm .pv .pk{ font-size:12.5px; } .dbms.big .dbm .pv b{ font-size:18px; }
   .dbms.big{ gap:10px; } .dbms.big .dbm{ padding:10px 12px 11px; border-radius:16px; } .dbms.big .dbm b{ font-size:18px; } .dbms.big .dbm .l{ font-size:12.5px; } .dbms.big .dbm .bd{ font-size:13px; }
   .dbcur{ display:flex; align-items:center; gap:8px 14px; flex-wrap:wrap; margin-top:14px; } .dbcur .k{ font-size:12px; color:var(--muted); font-weight:600; } .dbcur .dbcls{ font-size:15px; padding:4px 14px; margin:0; }
   .dbnm{ font-size:13.5px; color:#44546f; } .dbnm b{ color:var(--ink); } .dbnm .soon,.dbnm .today{ color:var(--warn); } .dbnm.bad{ color:#d93b2b; font-weight:800; } .dbnm.mu{ color:var(--muted); }
