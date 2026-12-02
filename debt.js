@@ -251,6 +251,13 @@ function dbNext(c){
   .dbnx{ font-size:13.5px; font-weight:700; line-height:1.4; } .dbnx small{ display:block; font-size:12px; font-weight:500; color:var(--muted); }
   .dbnx.over{ color:var(--danger); } .dbnx.today{ color:var(--warn); } .dbnx.soon{ color:var(--accent); } .dbnx.none{ color:var(--muted); font-weight:600; }
   .dbPanel{ max-width:760px !important; }
+  /* 넓은 화면: 채권 상세를 공통업무 상세처럼 오른쪽 서랍으로 (목록은 그대로 보이고 클릭한 행은 강조) */
+  @media (min-width:1200px){
+    body.db-dock #dbDetailOv{ position:fixed; inset:auto; top:20px; right:20px; bottom:20px; width:480px; padding:0; background:transparent; overflow:visible; z-index:50; }
+    body.db-dock #dbDetailOv .panel{ max-width:none !important; width:100%; height:100%; margin:0; overflow-y:auto; border-radius:26px; padding:24px 22px; box-shadow:0 16px 50px rgba(60,45,20,.25); border:1px solid #e9e3d6; }
+    body.db-dock #dbFormOv{ z-index:60 !important; }
+  }
+  .dbrow.sel{ box-shadow:0 0 0 2px #ecc57a, var(--sh); }
   .dbinfo{ margin-top:14px; display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px 18px; }
   .dbinfo .k{ font-size:12px; color:var(--muted); font-weight:600; } .dbinfo .v{ font-size:15px; font-weight:600; margin-top:2px; word-break:break-word; }
   .dbsec{ margin-top:20px; background:var(--field); border-radius:16px; padding:14px 16px; }
@@ -397,7 +404,7 @@ function renderDebtMain(){
 }
 function dbRowHtml(c){
   const lg = dbLogs(c)[0], nx = dbNext(c);
-  return `<div class="dbrow ${c.status === '종결' ? 'closed' : ''}" data-db="${c.id}">
+  return `<div class="dbrow ${c.status === '종결' ? 'closed' : ''} ${c.id === debtOpenId ? 'sel' : ''}" data-db="${c.id}">
     <div><div class="tt"><span class="chip sc-${esc(c.scope)}">${esc(c.scope)}</span> ${esc(c.debtor_name)}${dbClassChip(c)}</div><div class="dbpr">${c.principal === null ? '<span class="muted">원금 -</span>' : dbWon(c.principal)}</div><div class="ts">담당 ${esc(c.assignee_email ? nameOf(c.assignee_email) : '-')}</div></div>
     <div>${dbOverdueHtml(c)}</div>
     <div>${dbMileHtml(c)}</div>
@@ -422,8 +429,12 @@ async function dbAfterLogChange(caseId){
   }
   await loadDebt();
 }
-function dbOpenDetail(id){ debtOpenId = id; dbLogEdit = null; renderDbDetail(); $('dbDetailOv').style.display = 'block'; document.body.style.overflow = 'hidden'; }
-function dbCloseDetail(){ debtOpenId = null; dbLogEdit = null; $('dbDetailOv').style.display = 'none'; document.body.style.overflow = $('dbFormOv').style.display === 'block' ? 'hidden' : ''; }
+const dbDockOn = () => window.matchMedia('(min-width:1200px)').matches;
+const dbMarkSel = () => document.querySelectorAll('#dbList .dbrow').forEach(r => r.classList.toggle('sel', +r.dataset.db === debtOpenId));
+function dbOpenDetail(id){ debtOpenId = id; dbLogEdit = null; renderDbDetail(); $('dbDetailOv').style.display = 'block'; const d = dbDockOn(); document.body.classList.toggle('db-dock', d); document.body.style.overflow = d ? '' : 'hidden'; dbMarkSel(); if (d) $('dbDetailPanel').scrollTop = 0; }
+function dbCloseDetail(){ debtOpenId = null; dbLogEdit = null; $('dbDetailOv').style.display = 'none'; document.body.classList.remove('db-dock'); document.body.style.overflow = $('dbFormOv').style.display === 'block' ? 'hidden' : ''; dbMarkSel(); }
+window.addEventListener('resize', () => { if (debtOpenId != null && $('dbDetailOv') && $('dbDetailOv').style.display === 'block'){ const d = dbDockOn(); document.body.classList.toggle('db-dock', d); document.body.style.overflow = d || $('dbFormOv').style.display !== 'block' ? (d ? '' : 'hidden') : 'hidden'; } });
+document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || !$('dbDetailOv') || $('dbDetailOv').style.display !== 'block' || $('dbFormOv').style.display === 'block') return; dbCloseDetail(); });
 function renderDbDetail(){
   const c = dbFind(debtOpenId);
   if (!c){ if (debtOpenId) dbCloseDetail(); return; }
@@ -613,7 +624,7 @@ function dbOpenForm(id){
   $('dbFormOv').style.display = 'block'; document.body.style.overflow = 'hidden';
   setTimeout(() => { try { $('dfName').focus(); } catch (x) {} }, 50);
 }
-function dbCloseForm(){ $('dbFormOv').style.display = 'none'; debtFormId = null; document.body.style.overflow = $('dbDetailOv').style.display === 'block' ? 'hidden' : ''; }
+function dbCloseForm(){ $('dbFormOv').style.display = 'none'; debtFormId = null; document.body.style.overflow = $('dbDetailOv').style.display === 'block' && !document.body.classList.contains('db-dock') ? 'hidden' : ''; }
 $('dbFormPanel').addEventListener('click', async (ev) => {
   const b = ev.target.closest('[data-f]'); if (!b) return;
   if (b.dataset.f === 'close') return dbCloseForm();
