@@ -374,11 +374,23 @@ function lmLoadXlsx(){
   return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'vendor/xlsx.full.min.js'; s.onload = res; s.onerror = () => rej(new Error('엑셀 읽기 모듈을 불러오지 못했어요')); document.head.appendChild(s); });
 }
 const lmNorm = (v) => String(v ?? '').replace(/\s/g, '');
+// 표 위에 '후작업 … 전작업' 같은 띠가 한 줄 더 붙는 보고서(월말 등)도 읽도록, 제목 줄을 0행으로 고정하지 않고 위쪽 12줄에서 찾는다
+function lmHeaderRow(s2, anchors){
+  for (let i = 0; i < Math.min(s2.length, 12); i++){ const h = (s2[i] || []).map(lmNorm); if (anchors.some(a => h.includes(a))) return { hr: i, head: h }; }
+  return null;
+}
+function lmPickCol(s2, hr, head, cands){   // 같은 열 제목이 여러 묶음(후작업/전작업)에 있으면 띠에서 '후작업' 아래 열을 쓴다
+  if (cands.length < 2) return { ci: cands[0], blk: '', next: undefined };
+  const label = (c) => { for (let r = hr - 1; r >= 0; r--){ const row = (s2[r] || []).map(lmNorm); for (let i = c; i >= 0; i--) if (row[i]) return row[i]; } return ''; };
+  const L = cands.map(c => ({ c, l: label(c) })), pick = L.find(x => x.l.includes('후작업')) || L[0];
+  return { ci: pick.c, blk: pick.l, next: cands.find(c => c > pick.c) };   // next: 다음 묶음의 시작 열(그 앞까지만 읽는다)
+}
+const lmDump = (s2) => s2.slice(0, 4).map((r, i) => `${i + 1}행[${(r || []).map(lmNorm).filter(Boolean).slice(0, 14).join('|')}]`).join(' ');   // 실패 시 표 윗부분을 사유에 붙여 구조를 바로 알 수 있게
 function lmParseBook(wb){
   if (wb.SheetNames.length < 2) throw new Error(`ALM 보고서 형식이 아니에요(시트 ${wb.SheetNames.length}개: ${wb.SheetNames.join(', ') || '없음'} · 첫 시트에 보고서 제목·기준일, 둘째 시트에 표가 있어야 해요)`);
   const s1 = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: null }), s2 = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[1]], { header: 1, defval: null });
-  const title = lmNorm((s1[0] || [])[0]), head = (s2[0] || []).map(lmNorm), iTot = head.indexOf('합계');
-  const find = (n) => { const k = lmNorm(n); return s2.find(r => r && [r[2], r[3], r[4]].some(c => lmNorm(c) === k)); };
+  const title = lmNorm((s1[0] || [])[0]);
+  const find = (n, from = 0) => { const k = lmNorm(n); return s2.slice(from).find(r => r && [0, 1, 2, 3, 4, 5, 6].some(i => lmNorm(r[i]) === k)); };
   const DRE = /(\d{4})-(\d{2})(?:-(\d{2}))?/, DRE2 = /(\d{4})\s*[.\/년-]\s*(\d{1,2})(?:\s*[.\/월-]\s*(\d{1,2}))?/;
   let dm = String((s1[2] || [])[0] || '').match(DRE);
   if (!dm){ outer: for (const r of s1.slice(0, 8)) for (const c of (r || [])){ const m = String(c ?? '').match(DRE2); if (m){ dm = [m[0], m[1], m[2].padStart(2, '0'), m[3] ? m[3].padStart(2, '0') : undefined]; break outer; } } }   // 3번째 줄에 없으면 위쪽 8줄을 훑어 찾는다
@@ -386,26 +398,28 @@ function lmParseBook(wb){
   const eom = `${dm[1]}-${dm[2]}-${String(new Date(+dm[1], +dm[2], 0).getDate()).padStart(2, '0')}`, day = dm[3] ? `${dm[1]}-${dm[2]}-${dm[3]}` : null;
   const isCf = title.includes('현금흐름'), isRatio = !isCf && title.includes('규제유동성비율');   // 제목이 '(월말)' 같은 꼬리말이 붙어도 읽는다
   if (isRatio){
-    let ci = head.findIndex((h, i) => i >= 9 && (h === '기준일' || h === '기준월'));
-    if (ci < 0) ci = head.findIndex((h, i) => i >= 3 && /^기준(일|월|일자)?$/.test(h));   // 열 위치가 달라진 경우
-    if (ci < 0) throw new Error(`'기준일' 열을 찾지 못했어요(헤더: ${head.slice(0, 16).join(' | ')})`);
-    const v = (n) => { const r = find(n); return r ? lmNum(r[ci]) : 0; };
+    const H = lmHeaderRow(s2, ['기준일', '기준월']); if (!H) throw new Error(`'기준일' 열을 찾지 못했어요(표 윗부분: ${lmDump(s2)})`);
+    const { ci, blk } = lmPickCol(s2, H.hr, H.head, H.head.map((h, i) => (h === '기준일' || h === '기준월') && i >= 3 ? i : -1).filter(i => i >= 0));
+    if (ci === undefined) throw new Error(`'기준일' 열을 찾지 못했어요(표 윗부분: ${lmDump(s2)})`);
+    const v = (n) => { const r = find(n, H.hr + 1); return r ? lmNum(r[ci]) : 0; };
     const data = { A: v('자산 합계(A)'), B: v('부채 합계(B)'), liquid: v('현금및예치금 소계'), demand: v('요구불예수금'), sav: v('저축성예수금'), loan: v('상호금융대출금') };
-    if (!(data.B > 0)) throw new Error(`부채 합계를 읽지 못했어요('부채 합계(B)' 행 ${find('부채 합계(B)') ? '있음·값 0' : '없음'}, 기준열 ${ci + 1}번째 '${head[ci]}')`);
-    return { kind: day ? 'daily_ratio' : 'monthly_ratio', base_date: day || eom, data };
-  }
-  if (isCf && title.startsWith('일별')){
-    const i1 = head.indexOf('1일이내'), row = (n) => { const r = find(n); return r ? r.slice(i1, i1 + 31).map(lmNum) : []; };
-    if (i1 < 0) throw new Error(`일별 구간('1일이내')을 찾지 못했어요(헤더: ${head.slice(0, 16).join(' | ')})`);
-    if (!day) throw new Error('일별 현금흐름의 기준일(일)을 찾지 못했어요');
-    return { kind: 'daily_cf', base_date: day, data: { sav: lmNum((find('저축성예수금') || [])[iTot]), dep: row('저축성예수금'), loan: row('상호금융대출금') } };
+    if (!(data.B > 0)) throw new Error(`부채 합계를 읽지 못했어요('부채 합계(B)' 행 ${find('부채 합계(B)', H.hr + 1) ? '있음·값 0' : '없음'}, 기준열 ${ci + 1}번째${blk ? ` ${blk}` : ''} · 표 윗부분: ${lmDump(s2)})`);
+    return { kind: day ? 'daily_ratio' : 'monthly_ratio', base_date: day || eom, data, ...(blk ? { note: blk } : {}) };
   }
   if (isCf){
-    const i1 = head.indexOf('1개월이내'), g = (n, c) => { const r = find(n), i = head.indexOf(c); return r && i >= 0 ? lmNum(r[i]) : 0; }, mrow = (n) => { const r = find(n); return r ? r.slice(i1, i1 + 12).map(lmNum) : []; };
-    if (i1 < 0) throw new Error('월별 구간(1개월이내~)을 찾지 못했어요');
-    return { kind: 'monthly_cf', base_date: eom, data: { liquid: g('현금및예치금 소계', '1개월이내'), demand: mrow('요구불예수금').slice(0, 3).reduce((a, c) => a + c, 0), savTotal: g('저축성예수금', '합계'),
-      dep: mrow('저축성예수금'), dep18: g('저축성예수금', '18개월이내'), dep24: g('저축성예수금', '2년이내'), dep36: g('저축성예수금', '3년이내'),
-      loan: mrow('상호금융대출금'), loan18: g('상호금융대출금', '18개월이내'), loan24: g('상호금융대출금', '2년이내'), loan36: g('상호금융대출금', '3년이내') } };
+    const daily = title.startsWith('일별'), a1 = daily ? '1일이내' : '1개월이내', H = lmHeaderRow(s2, [a1]);
+    if (!H) throw new Error(`${daily ? '일별' : '월별'} 구간('${a1}')을 찾지 못했어요(표 윗부분: ${lmDump(s2)})`);
+    const { ci: i1, blk, next } = lmPickCol(s2, H.hr, H.head, H.head.map((h, i) => h === a1 ? i : -1).filter(i => i >= 0));
+    const iTot = (() => { let t = H.head.indexOf('합계'); for (let i = i1 - 1; i >= 0; i--) if (H.head[i] === '합계'){ t = i; break; } return t; })();   // 선택한 묶음에서 가장 가까운 '합계' 열
+    const rowAt = (n, len) => { const r = find(n, H.hr + 1); return r ? r.slice(i1, i1 + (next ? Math.min(len, next - i1) : len)).map(lmNum) : []; };
+    if (daily){
+      if (!day) throw new Error('일별 현금흐름의 기준일(일)을 찾지 못했어요');
+      return { kind: 'daily_cf', base_date: day, data: { sav: lmNum((find('저축성예수금', H.hr + 1) || [])[iTot]), dep: rowAt('저축성예수금', 31), loan: rowAt('상호금융대출금', 31) }, ...(blk ? { note: blk } : {}) };
+    }
+    const g = (n, c) => { const r = find(n, H.hr + 1), i = H.head.indexOf(c); return r && i >= 0 ? lmNum(r[i]) : 0; };
+    return { kind: 'monthly_cf', base_date: eom, data: { liquid: g('현금및예치금 소계', '1개월이내'), demand: rowAt('요구불예수금', 12).slice(0, 3).reduce((x, y) => x + y, 0), savTotal: g('저축성예수금', '합계'),
+      dep: rowAt('저축성예수금', 12), dep18: g('저축성예수금', '18개월이내'), dep24: g('저축성예수금', '2년이내'), dep36: g('저축성예수금', '3년이내'),
+      loan: rowAt('상호금융대출금', 12), loan18: g('상호금융대출금', '18개월이내'), loan24: g('상호금융대출금', '2년이내'), loan36: g('상호금융대출금', '3년이내') }, ...(blk ? { note: blk } : {}) };
   }
   return { skip: title || '알 수 없는 파일' };
 }
@@ -500,12 +514,13 @@ async function lmUpload(files){
     try {
       const wb = await lmReadFile(f), rep = lmParseList(wb) || lmParseBook(wb);
       if (rep.skip){ bad.push(`${f.name}: 쓰지 않는 보고서(${rep.skip})`); continue; }
+      const blk = rep.note; delete rep.note;   // 후작업/전작업 묶음 이름은 DB에 저장하지 않고 결과 표시에만 쓴다
       const { error } = await sb.from('liq_reports').upsert({ ...rep, uploaded_by: me, updated_at: new Date().toISOString() }, { onConflict: 'kind,base_date' });
       if (error) throw new Error(error.message);
-      let note = '';
+      let note = blk ? ` · ${blk} 값 사용` : '';
       if (rep.kind === 'daily_ratio' || rep.kind === 'monthly_ratio'){   // 현황판 규제유동성비율 카드에도 같은 값이 들어가도록
         const e2 = await sb.from('perf_liq').upsert({ base_date: rep.base_date, asset: Math.round(rep.data.A), debt: Math.round(rep.data.B), entered_by: me, updated_at: new Date().toISOString() }, { onConflict: 'base_date' });
-        if (e2.error) bad.push(`${f.name}: 현황판 값 저장 실패(${e2.error.message})`); else note = ' · 현황판 반영';
+        if (e2.error) bad.push(`${f.name}: 현황판 값 저장 실패(${e2.error.message})`); else note += ' · 현황판 반영';
       }
       ok.push(`${LM_KIND[rep.kind]} ${rep.base_date} (${f.name})${note}`);
     } catch (e) { console.warn('[유동성 업로드 실패]', f.name, e); bad.push(`${f.name}: ${e.message}`); }
