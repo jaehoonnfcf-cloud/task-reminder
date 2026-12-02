@@ -764,7 +764,8 @@ function apTel(v){
   return raw;
 }
 const apFirmRowHtml = (f) => `<tr data-f="${f ? f.id : ''}" class="${f ? (f.active ? '' : 'off') : 'new'}">
-    <td><input class="fn" maxlength="30" value="${esc(f ? f.name : '')}" placeholder="평가법인명 (예: 대화감정평가법인)" /></td>
+    <td><input class="fn" maxlength="30" value="${esc(f ? f.name : '')}" placeholder="화면 표시 (예: 가온감정)" /></td>
+    <td><input class="fu" maxlength="60" value="${esc(f ? f.full_name || '' : '')}" placeholder="의뢰서 표기 (예: 가온감정 강원지사)" /></td>
     <td><input class="fp tel" maxlength="30" inputmode="tel" value="${esc(f ? f.phone || '' : '')}" placeholder="연락처 (예: 033-123-4567)" /></td>
     <td><input class="ff tel" maxlength="30" inputmode="tel" value="${esc(f ? f.fax || '' : '')}" placeholder="팩스 (예: 033-123-4568)" /></td>
     ${f ? `<td class="c"><label class="sw"><input type="checkbox" class="fa" ${f.active ? 'checked' : ''}/> 사용</label></td>
@@ -776,7 +777,7 @@ function apRenderFirms(){
   box.innerHTML = `<style>
     #aFirms table{ width:100%; border-collapse:separate; border-spacing:0 6px; }
     #aFirms th{ text-align:left; font-size:12.5px; color:var(--muted); font-weight:700; padding:0 6px; }
-    #aFirms td{ padding:0 4px; vertical-align:middle; } #aFirms td input.fn,#aFirms td input.tel{ width:100%; min-width:0; }
+    #aFirms td{ padding:0 4px; vertical-align:middle; } #aFirms td input.fn,#aFirms td input.fu,#aFirms td input.tel{ width:100%; min-width:0; }
     #aFirms td.c{ text-align:center; } #aFirms td.nw{ white-space:nowrap; } #aFirms tr.off input.fn{ color:var(--muted); text-decoration:line-through; }
     #aFirms tr.dirty input{ background:var(--warn-soft); }
     #aFirms .sw{ display:inline-flex; align-items:center; gap:4px; margin:0; font-size:13px; white-space:nowrap; }
@@ -784,10 +785,10 @@ function apRenderFirms(){
     @media (max-width:720px){ #aFirms thead{ display:none; } #aFirms tr{ display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:10px; border-radius:16px; background:var(--field); margin-bottom:8px; }
       #aFirms td{ padding:0; } #aFirms td:first-child{ grid-column:1 / -1; } #aFirms td.c{ text-align:left; } #aFirms tr.new td:empty{ display:none; } }
   </style>
-  <table><thead><tr><th style="width:34%">평가법인명</th><th style="width:22%">연락처</th><th style="width:22%">팩스</th><th>사용</th><th></th></tr></thead>
+  <table><thead><tr><th style="width:16%">요약이름 (화면)</th><th style="width:24%">평가법인명 (의뢰서)</th><th style="width:17%">연락처</th><th style="width:17%">팩스</th><th>사용</th><th></th></tr></thead>
   <tbody>${apFirms.map(apFirmRowHtml).join('')}</tbody>
   <tbody>${apFirmRowHtml(null)}</tbody></table>
-  <div class="muted" style="font-size:12.5px;margin-top:4px">번호는 숫자만 입력해도 자동으로 하이픈(-)이 들어갑니다. 바꾼 줄은 노란색으로 표시되니 <b>저장</b>을 눌러주세요. 사용을 끄면 새 의뢰에서 선택되지 않습니다.</div>`;
+  <div class="muted" style="font-size:12.5px;margin-top:4px">번호는 숫자만 입력해도 자동으로 하이픈(-)이 들어갑니다. 요약이름은 목록·대시보드에, 평가법인명은 의뢰서 수신처에 쓰입니다(비우면 요약이름). 바꾼 줄은 노란색으로 표시되니 <b>저장</b>을 눌러주세요. 사용을 끄면 새 의뢰에서 선택되지 않습니다.</div>`;
 }
 document.addEventListener('focusout', (e) => { const i = e.target; if (i.matches && i.matches('#aFirms input.tel, #apFaxFirms input.tel')) i.value = apTel(i.value); });
 document.addEventListener('input', (e) => { const tr = e.target.closest && e.target.closest('#aFirms tr[data-f]:not(.new)'); if (tr) tr.classList.add('dirty'); });
@@ -800,17 +801,17 @@ document.addEventListener('click', async (e) => {
   const b = e.target.closest('#aFirms [data-fa]'); if (!b) return;
   e.preventDefault();
   const tr = b.closest('tr[data-f]'), id = +tr.dataset.f, f = apFirms.find(x => x.id === id);
-  const val = () => ({ name: tr.querySelector('.fn').value.trim(), phone: apTel(tr.querySelector('.fp').value).slice(0, 30), fax: apTel(tr.querySelector('.ff').value).slice(0, 30) });
+  const val = () => ({ name: tr.querySelector('.fn').value.trim(), full_name: tr.querySelector('.fu').value.trim().slice(0, 60), phone: apTel(tr.querySelector('.fp').value).slice(0, 30), fax: apTel(tr.querySelector('.ff').value).slice(0, 30) });
   let error;
   b.disabled = true;
   try {
     if (b.dataset.fa === 'add'){
-      const v = val(); if (!v.name){ tr.querySelector('.fn').focus(); return alert('평가법인명을 입력해주세요.'); }
+      const v = val(); if (!v.name){ tr.querySelector('.fn').focus(); return alert('요약이름을 입력해주세요.'); }
       ({ error } = await sb.from('appraisal_firms').insert({ ...v, sort: (Math.max(0, ...apFirms.map(x => x.sort)) + 1) }));
       if (error) return alert(error.code === '23505' ? '이미 있는 평가기관이에요.' : '추가하지 못했어요: ' + error.message);
       toast(`${v.name} 평가기관을 추가했어요`);
     } else if (b.dataset.fa === 'save'){
-      const v = val(); if (!v.name){ tr.querySelector('.fn').focus(); return alert('평가법인명을 입력해주세요.'); }
+      const v = val(); if (!v.name){ tr.querySelector('.fn').focus(); return alert('요약이름을 입력해주세요.'); }
       ({ error } = await sb.from('appraisal_firms').update({ ...v, active: tr.querySelector('.fa').checked }).eq('id', id));
       if (error) return alert(error.code === '23505' ? '같은 이름의 평가기관이 이미 있어요.' : '저장하지 못했어요: ' + error.message);
       toast(`${v.name} 정보를 저장했어요`);
@@ -924,7 +925,7 @@ function apFaxPage(c, firm, purpose){
   if (!chunks.length) chunks.push([]);
   const total = chunks.length, logo = new URL('logo-sj.png', location.href).href;
   const to = firm ? `<table class="to"><tr><th rowspan="2">수 신</th><th>평가법인명</th><th>연락처</th><th>팩 스</th></tr>
-    <tr><td><b>${esc(firm.name)}</b> 귀중</td><td class="c">${esc(firm.phone || '')}</td><td class="c">${esc(firm.fax || '')}</td></tr></table>` : '';
+    <tr><td><b>${esc(firm.full_name || firm.name)}</b> 귀중</td><td class="c">${esc(firm.phone || '')}</td><td class="c">${esc(firm.fax || '')}</td></tr></table>` : '';
   return chunks.map((chunk, pi) => {
     const last = pi === total - 1;
     const body = chunk.map((r, i) => `<tr><td class="c">${esc(r.sym)}</td><td>${esc(r.addr)}</td><td class="c">${esc(r.jimok)}</td><td class="r">${r.area === null || r.area === undefined ? '' : apFmt2(r.area)}</td><td class="c">${esc(r.note)}</td></tr>`).join('');

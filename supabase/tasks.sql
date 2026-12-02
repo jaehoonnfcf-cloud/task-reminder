@@ -981,3 +981,6 @@ alter table public.work_tasks add constraint work_tasks_coll_detail_check check 
 
 -- 감정평가기관 연락처(전화): 의뢰서 수신처에 '평가법인명 / 연락처 / 팩스'로 인쇄. 관리자 화면 표에서 입력
 alter table public.appraisal_firms add column if not exists phone text not null default '';
+
+-- 감정평가기관 이름 2가지: name = 요약이름(목록·대시보드, 예: 가온감정), full_name = 의뢰서 수신처 표기(예: 가온감정 강원지사, 비우면 name)
+alter table public.appraisal_firms add column if not exists full_name text not null default '';
