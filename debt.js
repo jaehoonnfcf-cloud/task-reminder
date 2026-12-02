@@ -256,7 +256,9 @@ function dbNext(c){
   #debtMain.db-page > :not(#dbDetailOv){ display:none !important; }
   #debtMain.db-page #dbDetailOv{ display:block; position:static; inset:auto; padding:0; background:transparent; overflow:visible; z-index:auto; }
   #debtMain.db-page #dbDetailPanel{ max-width:none !important; margin:0; box-shadow:var(--sh); }
-  .dbback{ display:flex; align-items:center; gap:10px; margin-bottom:12px; } .dbback .btn{ min-height:40px; font-weight:700; }
+  .dbback{ position:sticky; top:12px; z-index:5; display:flex; align-items:center; gap:10px; margin-bottom:14px; pointer-events:none; }
+  .dbback .btn{ pointer-events:auto; min-height:46px; padding:0 22px 0 16px; font-size:15.5px; font-weight:800; border:0; border-radius:999px; background:var(--accent); color:#fff; box-shadow:0 6px 18px rgba(154,91,0,.35); display:inline-flex; align-items:center; gap:6px; }
+  .dbback .btn:hover{ background:#7a4500; color:#fff; } .dbback .btn b{ font-size:19px; line-height:1; }
   .dbrow.sel{ box-shadow:0 0 0 2px #ecc57a, var(--sh); }
   .dbinfo{ margin-top:14px; display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px 18px; }
   .dbinfo .k{ font-size:12px; color:var(--muted); font-weight:600; } .dbinfo .v{ font-size:15px; font-weight:600; margin-top:2px; word-break:break-word; }
@@ -458,7 +460,7 @@ function renderDbDetail(){
   // 작성 중인 이력은 다시 그려도 유지 (수정을 막 시작한 때만 기존 값으로 채움)
   const curDir = document.querySelector('input[name=dbLogDirR]:checked');
   const keep = fresh ? { d: editing.body, date: editing.log_date, kind: editing.kind, dir: editing.direction || '발신', an: editing.action_note || '', ad: editing.action_date || '' } : { d: ($('dbLogBody') || {}).value || '', date: ($('dbLogDate') || {}).value || kstToday(), kind: cur ? cur.value : '전화', dir: curDir ? curDir.value : '발신', an: ($('dbLogAN') || {}).value || '', ad: ($('dbLogAD') || {}).value || '' };
-  $('dbDetailPanel').innerHTML = `<div class="dbback"><button class="btn" data-d="close">← 목록으로</button></div><div class="ph"><h2><span class="chip sc-${esc(c.scope)}">${esc(c.scope)}</span> ${esc(c.debtor_name)} ${dbDaysTag(c)}</h2></div>
+  $('dbDetailPanel').innerHTML = `<div class="dbback"><button class="btn" data-d="close"><b>←</b> 목록으로</button></div><div class="ph"><h2><span class="chip sc-${esc(c.scope)}">${esc(c.scope)}</span> ${esc(c.debtor_name)} ${dbDaysTag(c)}</h2></div>
     ${arch ? `<div class="dbarch">🗑 <b>보관된 채권</b>이에요 — ${esc(String(c.deleted_at).slice(0, 10))} · ${esc(nameOf(c.deleted_by))}<div>사유: ${esc(c.delete_reason || '-')}</div></div>` : ''}
     ${dbSpecial(c) ? `<div class="dbcur"><span class="k">채권구분</span>${dbClassChip(c)}</div><div style="margin-top:10px">${dbMileHtml(c, true)}</div>` : `
     <div class="dbgrp"><div class="gt">⏱ 연체 · 기한이익상실</div><div class="dbov2">
