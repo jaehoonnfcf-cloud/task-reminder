@@ -59,18 +59,18 @@ const DB_LOW = ['고정', '회수의문', '추정손실'];
 const dbBaseSince = (c) => [c.overdue_since, c.other_bank_since].filter(Boolean).sort()[0] || '';
 const dbOtherEarly = (c) => !!c.other_bank_since && (!c.overdue_since || c.other_bank_since < c.overdue_since);
 const dbShortDate = (iso) => iso ? iso.slice(2).replace(/-/g, '.') : '';
-// ---------- 대출 조건 → 건전성·기한이익상실 기준 (상호금융업감독규정 별표1-1 + 연체기산일 기준 + 여신거래기본약관 제7조) ----------
-// 1) 금감원 연체 인식일(연체기산일) = 아래 중 빠른 날 (base = 내부연체기준일 = 미납된 납입기일)
-//    · 분할원금 미상환 → 분할원금상환기일(base) / 만기 미상환 → 만기일(base) / 기한이익상실일
-//    · 이자납입주기 6개월 미만 → 차기 납입일(base + 주기)   예) 3개월납 7.1 미납 → 10.1 연체기산
-//    · 이자납입주기 6개월 이상 → 이자납입일 + 3개월
-// 2) 건전성은 금감원연체일자 기준: +1개월 요주의, +3개월 고정이하, 날짜는 그 달 말일   예) 10.1 → 11.30 요주의, 1.31 고정
-//    금감원연체일자는 전산 연체자명부 값을 직접 입력하는 게 정확하고(만기 경과 건은 만기일부터라 내부연체일과 다름),
-//    비어 있으면 1)로 추정한다
-// 3) 타행 연체: 타행 연체기산일 +3개월에 신용정보(은행연합회 '대출원금이자연체')로 등록 → 그 달 분류에서 하향.
+// ---------- 대출 조건 → 건전성·기한이익상실 기준 (상호금융업감독업무시행세칙 제6조 + 감독규정 별표1-1 + 여신거래기본약관 제7조) ----------
+// 1) 연체대출금이 되는 날(연체 인식일) = 아래 중 빠른 날 (시행세칙 제6조①, 각 기준일(휴일이면 다음 영업일)의 익일)
+//    · 만기일 / 분할상환기일 / 기한이익상실일
+//    · 이자 납입주기 6개월 미만: 차기 납입기일까지 이자 미납   예) 3개월납 6.30 미납 → 9.30 경과 → 10.1
+//    · 이자 납입주기 6개월 이상: 납입기일로부터 3개월 경과
+// 2) 분류 기간은 '최초의 연체기산일'(= 내부연체기준일, 처음 미납한 납입일의 익일)부터 센다 (제6조②)
+//    요주의 = max(인식일, 최초기산일 +1개월), 고정이하 = max(인식일, 최초기산일 +3개월), 각각 그 달 말일
+//    → 1개월납·분할상환: +1개월 요주의, +3개월 고정이하 / 3·6·12개월납 일시상환: 인식 때 이미 3개월 경과 → 요주의 없이 바로 고정이하
+// 3) 타행 연체: 타행연체일자 +3개월에 신용정보(은행연합회) 등록 → 그 달 분류에서 하향.
 //    등록 내용상 1,500만원 이상·3개월 이상 연체면 우리 조합 총대출 고정이하(조합 총대출 300만원 이하는 요주의 가능), 그 미만은 요주의
 // 4) 기한이익상실(당연상실, 영업일의 익일): 일반 = 차기 이자일/분할상환기일, 주택담보 가계자금 = +1개월 유예,
-//    2007.11.30 이전 대출 = +4개월, 정책자금 = +6개월. 만기 경과는 해당없음. 예탁금대출은 결산일 기준이라 직접 입력
+//    2007.11.30 이전 대출 = +4개월, 정책자금 = +6개월. 만기가 먼저 오면 해당없음. 예탁금대출은 결산일 기준이라 직접 입력
 const DB_REPAY = ['일시상환', '분할상환'];
 const DB_CYCLES = [1, 3, 6, 12];
 const DB_LOANK = { '일반': '일반 (2007.12.1 이후)', '주택담보': '순수 주택담보 가계자금 (+1개월 유예)', '정책자금': '정책자금 (+6개월)', '2007이전': '2007.11.30 이전 대출 (+4개월)', '예탁금': '예탁금대출 (결산일 기준 · 직접 입력)' };
@@ -93,7 +93,7 @@ function dbRule(cond){
   else if (cycle < 6){ start = cycle; why = `일시상환 · 이자 ${cycle}개월납 → 차기 납입일(내부연체기준일 +${cycle}개월)부터`; }
   else { start = 3; why = `일시상환 · 이자 ${cycle}개월납 → 이자납입일 +3개월부터`; }
   if (acc !== null && acc < start){ start = acc; why += ` (기한이익상실이 더 빨라 +${acc}개월)`; }
-  return { start, acc, why: `금감원연체 = ${why}, 상환기일(만기)이 먼저 지나면 만기일의 익일부터` };
+  return { start, acc, why: `연체 인식 = ${why}, 상환기일(만기)이 먼저 지나면 만기일의 익일부터 · 분류 기간은 내부연체기준일(최초 연체기산일)부터: ${start >= 3 ? '인식 때 이미 3개월 경과 → 요주의 없이 바로 고정이하' : `요주의 +${Math.max(start, 1)}개월, 고정이하 +3개월`} (그 달 말일)` };
 }
 // 건전성 분류는 월말 기준: 도래일이 속한 달의 마지막 날 (영업일 무관)
 const dbEom = (iso) => { const d = new Date(iso + 'T12:00:00Z'); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).toISOString().slice(0, 10); };
@@ -111,7 +111,7 @@ function dbOwnBase(own, mat){
 }
 // 원래 납입일에서 n개월 뒤 납입일의 '영업일 익일'
 const dbOwnNext = (own, n, mat) => dbBizNextDay(dbAddM(dbOwnBase(own, mat), n));
-// 실제 날짜 계산: 금감원연체일자(없으면 대출 조건·상환기일로 추정 — 5개 기준 중 빠른 날) +1/+3개월 말일,
+// 실제 날짜 계산: 인식일(금감원연체일자, 없으면 대출 조건·상환기일로 추정)과 최초기산일(내부연체기준일)로 요주의·고정이하,
 // 타행(타행연체일자 +3개월 신용정보 등록) 말일과 비교해 빠른 날
 function dbCalc(cond, own, ob, fss, mat){
   const r = dbRule(cond), out = { why: r.why, start: fss || '', est: false, byMat: false, cau: '', fix: '', acc: '', obFix: '' };
@@ -122,7 +122,10 @@ function dbCalc(cond, own, ob, fss, mat){
     else out.start = cand;
     out.est = !!out.start;
   }
-  if (out.start){ out.cau = dbEom(dbAddM(out.start, 1)); out.fix = dbEom(dbAddM(out.start, 3)); }
+  if (out.start){
+    const first = own && own < out.start ? own : out.start, mx = (x, y) => x > y ? x : y;   // 최초 연체기산일 (제6조②)
+    out.cau = dbEom(mx(out.start, dbAddM(first, 1))); out.fix = dbEom(mx(out.start, dbAddM(first, 3)));
+  }
   if (own && r.acc !== null){ const a = dbOwnNext(own, r.acc, mat); if (!matNext || a < matNext) out.acc = a; }   // 만기가 먼저 오면 기한이익상실 대상 아님
   if (ob){ out.obFix = dbEom(dbAddM(ob, 3)); if (!out.fix || out.obFix < out.fix) out.fix = out.obFix; }
   if (out.cau && out.fix && out.cau >= out.fix) out.cau = '';   // 타행 신용정보 등록이 먼저면 요주의를 거치지 않고 바로 하향
@@ -130,8 +133,8 @@ function dbCalc(cond, own, ob, fss, mat){
 }
 const dbCond = (c) => ({ repay: c.repay_type, cycle: c.pay_cycle, kind: c.loan_kind });
 const dbHasCond = (c) => !!(c.repay_type && c.pay_cycle);
-// 요주의를 거치지 않는 채권 (타행 연체 신용정보 등록이 먼저)
-const dbNoCaution = (c) => !dbSpecial(c) && !c.caution_date && !!c.fixed_below_date && !!(c.fss_since || c.overdue_since) && !!c.other_bank_since && !dbCalc(dbCond(c), c.overdue_since, c.other_bank_since, c.fss_since, c.maturity_date).cau;
+// 요주의를 거치지 않는 채권 (3개월 이상납 일시상환, 또는 타행 연체 신용정보 등록이 먼저)
+const dbNoCaution = (c) => !dbSpecial(c) && !c.caution_date && !!c.fixed_below_date && !!(c.fss_since || c.overdue_since) && !dbCalc(dbCond(c), c.overdue_since, c.other_bank_since, c.fss_since, c.maturity_date).cau;
 const dbCondTxt = (c) => !dbHasCond(c) ? '' : `${c.repay_type} · ${c.repay_type === '분할상환' ? '상환' : '이자'} ${c.pay_cycle}개월납${c.maturity_date ? ' · 상환기일 ' + dbShortDate(c.maturity_date) : ''}${c.loan_kind && c.loan_kind !== '일반' ? ' · ' + (DB_LOANK[c.loan_kind] || c.loan_kind).replace(/ \(.*\)$/, '') : ''}`;
 function dbMiles(c){
   if (dbSpecial(c)) return [];
@@ -555,12 +558,12 @@ function dbOpenForm(id){
     <div class="dbfs"><div class="t">⏱ 연체 · 기한이익상실 <span class="muted" style="font-weight:400">(기한이익상실일은 미래 날짜 = 예정일)</span></div>
       <div class="row"><div><label>내부연체기준일 <span class="muted" style="font-weight:400">(비워도 돼요)</span></label><input id="dfSince" type="date" /></div><div><label>타행연체일자 <span class="muted" style="font-weight:400">(빠르면 건전성에 영향)</span></label><input id="dfOb" type="date" /></div></div>
       <div class="row"><div><label>금감원연체일자 <span class="muted" style="font-weight:400">(연체자명부 · 건전성 기준)</span></label><input id="dfFss" type="date" /></div><div><label>기한이익상실일</label><input id="dfAccel" type="date" /></div></div>
-      <div class="hint">건전성은 금감원연체일자 기준이에요. 비워두면 자동 계산 때 대출 조건과 상환기일로 추정해요(차기 납입일과 상환기일 익일 중 빠른 날). 내부연체기준일은 미납된 납입일의 다음날이에요(납입일이 휴일이면 다음 영업일의 다음날, 예: 11.28(토) → 12.01).</div></div>
+      <div class="hint">금감원연체일자 = 연체대출금이 되는 날(차기 납입일·상환기일 익일 중 빠른 날)이에요. 비워두면 자동 계산 때 대출 조건과 상환기일로 추정해요. 분류 기간은 내부연체기준일(최초 연체기산일)부터 세요. 내부연체기준일은 미납된 납입일의 다음날이에요(납입일이 휴일이면 다음 영업일의 다음날, 예: 11.28(토) → 12.01).</div></div>
     <div class="dbfs"><div class="t">🏷 건전성 분류 <span class="muted" style="font-weight:400">(분류일은 미래 날짜 = 예정일)</span></div>
       <div class="row"><div><label>현재 자산건전성</label><select id="dfCls"><option value="">(미분류)</option>${DB_CLASSES.map(k => `<option>${k}</option>`).join('')}</select></div><div></div></div>
       <div class="row"><div><label>요주의 분류일 <span class="muted" style="font-weight:400">(예정)</span></label><input id="dfCau" type="date" /></div><div><label>고정이하 분류일 <span class="muted" style="font-weight:400">(예정)</span></label><input id="dfFix" type="date" /></div></div>
       <button type="button" class="btn small" id="dfAuto" style="margin-top:10px">⚡ 대출 조건·연체기준일로 자동 계산</button>
-      <div class="hint">금감원연체일자 +1개월 요주의, +3개월 고정이하(각각 그 달 말일)로 채우고, 타행연체일자가 있으면 +3개월(신용정보 등록)과 비교해 빠른 날로 고정이하를 잡아요. 분류일은 그 달 말일로 잡아요. 참고용이니 전산 연체자명부의 금감원기준연체일자와 맞춰 보세요.</div></div>
+      <div class="hint">내부연체기준일(최초 연체기산일)부터 1개월 요주의·3개월 고정이하로 채우되 금감원연체일 전에는 하향하지 않고(3개월납은 바로 고정이하), 각각 그 달 말일로 잡고, 타행연체일자가 있으면 +3개월(신용정보 등록)과 비교해 빠른 날로 고정이하를 잡아요. 분류일은 그 달 말일로 잡아요. 참고용이니 전산 연체자명부의 금감원기준연체일자와 맞춰 보세요.</div></div>
     </div>
     <div class="row"><div><label>담당자</label><select id="dfAsg"><option value="">(지정 안 함)</option>${staff.map(m => `<option value="${esc(m.email)}" ${m.email === asg ? 'selected' : ''}>${esc(m.name || m.email)}</option>`).join('')}</select></div><div></div></div>
     <label>관리내역</label><textarea id="dfMgN" rows="2" maxlength="500" placeholder="예: 담보물 재감정 의뢰, 채무자 면담 결과 등"></textarea>
