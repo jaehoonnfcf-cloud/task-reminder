@@ -986,7 +986,7 @@ alter table public.appraisal_firms add column if not exists phone text not null 
 alter table public.appraisal_firms add column if not exists full_name text not null default '';
 
 -- 연체채권 대출 조건: 상환방식·납입주기·연체사유·대출종류에 따라 요주의/고정이하 분류일과 기한이익상실일 기준이 달라짐
---  (일시상환 이자 3·6·12개월납은 요주의 없이 +3개월에 바로 고정이하. 계산은 화면에서 함)
+--  (금감원 연체기산일 = 분할·만기는 미납일, 이자 6개월 미만납은 차기 납입일, 6개월 이상납은 +3개월. 계산은 화면에서 함)
 alter table public.debt_cases
   add column if not exists repay_type text check (repay_type is null or repay_type in ('일시상환','분할상환')),
   add column if not exists pay_cycle smallint check (pay_cycle is null or pay_cycle in (1,3,6,12)),

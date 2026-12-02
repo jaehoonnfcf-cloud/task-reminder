@@ -59,14 +59,16 @@ const DB_LOW = ['고정', '회수의문', '추정손실'];
 const dbBaseSince = (c) => [c.overdue_since, c.other_bank_since].filter(Boolean).sort()[0] || '';
 const dbOtherEarly = (c) => !!c.other_bank_since && (!c.overdue_since || c.other_bank_since < c.overdue_since);
 const dbShortDate = (iso) => iso ? iso.slice(2).replace(/-/g, '.') : '';
-// ---------- 대출 조건 → 건전성·기한이익상실 기준 (상호금융업감독규정 연체기준 + 여신거래기본약관 제7조) ----------
-// 기준일(base) = 미납된 납입기일(내부연체기준일과 타행연체일자 중 빠른 날짜)
-//  · 분할상환(분할원금 미상환) / 만기 경과(대출금 미상환): 그 날부터 연체 기산 → 요주의 +1개월, 고정이하 +3개월
-//  · 일시상환 이자 미납, 이자납입주기 1개월: 차기 납입일(+1개월)에 연체로 잡힘 → 요주의 +1개월, 고정이하 +3개월
-//  · 일시상환 이자 미납, 이자납입주기 3개월: 차기 납입일(+3개월)에야 연체로 잡힘 → 요주의 없이 +3개월에 바로 고정이하
-//  · 일시상환 이자 미납, 이자납입주기 6·12개월: 납입기일+3개월 경과 시 연체 → 요주의 없이 +3개월에 바로 고정이하
-// 기한이익상실(당연상실, 영업일의 익일): 일반 = 차기 이자일/분할상환기일, 주택담보 가계자금 = 그 +1개월 유예,
-//  2007.11.30 이전 대출 = +4개월, 정책자금 = +6개월. 만기 경과는 이미 만기라 상실 대상 아님. 예탁금대출은 결산일 기준이라 직접 입력
+// ---------- 대출 조건 → 건전성·기한이익상실 기준 (상호금융업감독규정 별표1-1 + 연체기산일 기준 + 여신거래기본약관 제7조) ----------
+// 1) 금감원 연체기산일 = 아래 중 빠른 날 (base = 내부연체기준일 = 미납된 납입기일)
+//    · 분할원금 미상환 → 분할원금상환기일(base) / 만기 미상환 → 만기일(base) / 기한이익상실일
+//    · 이자납입주기 6개월 미만 → 차기 납입일(base + 주기)   예) 3개월납 7.1 미납 → 10.1 연체기산
+//    · 이자납입주기 6개월 이상 → 이자납입일 + 3개월
+// 2) 분류: 연체기산일 +1개월 요주의, +3개월 고정이하 (분류는 월말 기준으로 반영)   예) 10.1 기산 → 11월말 요주의, 1월말 고정
+// 3) 타행 연체: 타행 연체기산일 +3개월에 신용정보(은행연합회 '대출원금이자연체')로 등록 → 그 달 분류에서 하향.
+//    등록 내용상 1,500만원 이상·3개월 이상 연체면 우리 조합 총대출 고정이하(조합 총대출 300만원 이하는 요주의 가능), 그 미만은 요주의
+// 4) 기한이익상실(당연상실, 영업일의 익일): 일반 = 차기 이자일/분할상환기일, 주택담보 가계자금 = +1개월 유예,
+//    2007.11.30 이전 대출 = +4개월, 정책자금 = +6개월. 만기 경과는 해당없음. 예탁금대출은 결산일 기준이라 직접 입력
 const DB_REPAY = ['일시상환', '분할상환'];
 const DB_CYCLES = [1, 3, 6, 12];
 const DB_LOANK = { '일반': '일반 (2007.12.1 이후)', '주택담보': '순수 주택담보 가계자금 (+1개월 유예)', '정책자금': '정책자금 (+6개월)', '2007이전': '2007.11.30 이전 대출 (+4개월)', '예탁금': '예탁금대출 (결산일 기준 · 직접 입력)' };
@@ -78,23 +80,31 @@ function dbIsHol(iso){
 }
 // 그 날이 휴일이면 다음 영업일로 미룬 뒤, 그 익일 (예: '17.7.15(토) → 7.17(월) 영업일 → 익일 7.18)
 const dbBizNextDay = (iso) => { let d = iso; for (let i = 0; i < 15 && dbIsHol(d); i++) d = dbAddD(d, 1); return dbAddD(d, 1); };
-// cond = { repay, cycle, cause, kind } → { cau: 개월|null, fix: 개월, acc: 개월|null, why }
+// cond = { repay, cycle, cause, kind } → { start: 연체기산일까지 개월, acc: 기한이익상실까지 개월|null, why }
 function dbRule(cond){
   const cycle = Number(cond.cycle) || 1, matured = cond.cause === '만기', inst = cond.repay === '분할상환';
-  let cau = 1, why;
-  if (matured) why = '만기 경과(대출금 미상환) → 만기일부터 연체 기산: 요주의 +1개월, 고정이하 +3개월';
-  else if (inst) why = '분할상환 → 분할원금상환기일부터 연체 기산: 요주의 +1개월, 고정이하 +3개월';
-  else if (cycle === 1) why = '일시상환 · 이자 1개월납 → 차기 납입일(+1개월)에 연체: 요주의 +1개월, 고정이하 +3개월';
-  else if (cycle === 3){ cau = null; why = '일시상환 · 이자 3개월납 → 차기 납입일(+3개월)에야 연체로 잡혀 요주의 없이 바로 고정이하 (+3개월)'; }
-  else { cau = null; why = `일시상환 · 이자 ${cycle}개월납 → 납입기일+3개월 경과 시 연체: 요주의 없이 바로 고정이하 (+3개월)`; }
   const k = cond.kind || '일반';
   const acc = matured || k === '예탁금' ? null : k === '2007이전' ? 4 : k === '정책자금' ? 6 : cycle + (k === '주택담보' ? 1 : 0);
-  return { cau, fix: 3, acc, why };
+  let start, why;
+  if (matured){ start = 0; why = '만기 경과 → 만기일부터 연체기산'; }
+  else if (inst){ start = 0; why = '분할상환 → 분할원금상환기일부터 연체기산'; }
+  else if (cycle < 6){ start = cycle; why = `일시상환 · 이자 ${cycle}개월납 → 차기 납입일(미납일 +${cycle}개월)부터 연체기산`; }
+  else { start = 3; why = `일시상환 · 이자 ${cycle}개월납 → 이자납입일 +3개월부터 연체기산`; }
+  if (acc !== null && acc < start){ start = acc; why += ` (기한이익상실이 더 빨라 +${acc}개월)`; }
+  return { start, acc, why: `${why} → 요주의 미납일 +${start + 1}개월, 고정이하 +${start + 3}개월` };
+}
+// 실제 날짜 계산: 자체(내부연체기준일) 기준과 타행(타행연체일자 +3개월 신용정보 등록) 기준 중 빠른 날
+function dbCalc(cond, own, ob){
+  const r = dbRule(cond), out = { why: r.why, start: '', cau: '', fix: '', acc: '', obFix: '' };
+  if (own){ out.start = dbAddM(own, r.start); out.cau = dbAddM(own, r.start + 1); out.fix = dbAddM(own, r.start + 3); if (r.acc !== null) out.acc = dbBizNextDay(dbAddM(own, r.acc)); }
+  if (ob){ out.obFix = dbAddM(ob, 3); if (!out.fix || out.obFix < out.fix) out.fix = out.obFix; }
+  if (out.cau && out.fix && out.cau >= out.fix) out.cau = '';   // 타행 신용정보 등록이 먼저면 요주의를 거치지 않고 바로 하향
+  return out;
 }
 const dbCond = (c) => ({ repay: c.repay_type, cycle: c.pay_cycle, cause: c.overdue_cause, kind: c.loan_kind });
 const dbHasCond = (c) => !!(c.repay_type && c.pay_cycle);
-// 대출 조건상 요주의 단계가 없는 채권 (일시상환 · 이자 3개월 이상 납입 · 이자 미납)
-const dbNoCaution = (c) => !dbSpecial(c) && dbHasCond(c) && dbRule(dbCond(c)).cau === null && !c.caution_date;
+// 요주의를 거치지 않는 채권 (타행 연체 신용정보 등록이 자체 요주의 도래일보다 먼저)
+const dbNoCaution = (c) => !dbSpecial(c) && !c.caution_date && dbHasCond(c) && !!c.other_bank_since && !dbCalc(dbCond(c), c.overdue_since, c.other_bank_since).cau;
 const dbCondTxt = (c) => !dbHasCond(c) ? '' : `${c.repay_type} · ${c.repay_type === '분할상환' ? '상환' : '이자'} ${c.pay_cycle}개월납${c.repay_type === '일시상환' && c.overdue_cause === '만기' ? ' · 만기 경과' : ''}${c.loan_kind && c.loan_kind !== '일반' ? ' · ' + (DB_LOANK[c.loan_kind] || c.loan_kind).replace(/ \(.*\)$/, '') : ''}`;
 function dbMiles(c){
   if (dbSpecial(c)) return [];
@@ -388,7 +398,7 @@ function renderDbDetail(){
     ${dbSpecial(c) ? `<div class="dbcur"><span class="k">채권구분</span>${dbClassChip(c)}</div><div style="margin-top:10px">${dbMileHtml(c, true)}</div>` : `
     <div class="dbgrp"><div class="gt">⏱ 연체 · 기한이익상실</div><div class="dbov2">
       <div><div class="k">내부연체기준일</div><div class="v">${c.overdue_since ? esc(c.overdue_since) : '<span class="muted">미입력</span>'}</div></div>
-      <div><div class="k">타행연체일자</div><div class="v">${c.other_bank_since ? `${esc(c.other_bank_since)}${dbOtherEarly(c) ? '<div class="dbacc done" style="font-size:13px">내부연체기준일보다 빠름 — 건전성 기준일</div>' : ''}` : '<span class="muted">없음</span>'}</div></div>
+      <div><div class="k">타행연체일자</div><div class="v">${c.other_bank_since ? `${esc(c.other_bank_since)}${dbOtherEarly(c) ? `<div class="dbacc done" style="font-size:13px">+3개월(${esc(dbAddM(c.other_bank_since, 3))}) 신용정보 등록 시 하향</div>` : ''}` : '<span class="muted">없음</span>'}</div></div>
       <div><div class="k">연체일수</div><div class="v">${closed || !dbHasSince(c) ? '-' : dbDays(c) < 0 ? `연체 전 (D${dbDays(c)})` : `${dbDays(c).toLocaleString('ko-KR')}일`}</div></div>
       <div>${dbAccelHtml(c, true)}</div></div></div>
     <div class="dbgrp"><div class="gt">🏷 건전성 분류</div><div class="dbcur" style="margin-top:0"><span class="k">현재</span>${dbClassChip(c)}${dbNextMsg(c)}</div><div style="margin-top:10px">${dbMileHtml(c, true)}</div>
@@ -520,7 +530,7 @@ function dbOpenForm(id){
       <div class="row"><div><label>현재 자산건전성</label><select id="dfCls"><option value="">(미분류)</option>${DB_CLASSES.map(k => `<option>${k}</option>`).join('')}</select></div><div></div></div>
       <div class="row"><div><label>요주의 분류일 <span class="muted" style="font-weight:400">(예정)</span></label><input id="dfCau" type="date" /></div><div><label>고정이하 분류일 <span class="muted" style="font-weight:400">(예정)</span></label><input id="dfFix" type="date" /></div></div>
       <button type="button" class="btn small" id="dfAuto" style="margin-top:10px">⚡ 대출 조건·연체기준일로 자동 계산</button>
-      <div class="hint">미납된 납입기일(내부연체기준일과 타행연체일자 중 빠른 날짜)을 기준으로, 위 대출 조건에 맞춰 요주의·고정이하 분류일과 기한이익상실일(내부연체기준일 기준, 영업일의 익일)을 채워요. 참고용이니 조합 기준에 맞게 고쳐서 쓰세요.</div></div>
+      <div class="hint">내부연체기준일(미납된 납입기일)로 금감원 연체기산일을 구해 +1개월 요주의, +3개월 고정이하를 채우고, 타행연체일자가 있으면 +3개월(신용정보 등록)과 비교해 빠른 날로 고정이하를 잡아요. 실제 분류는 월말 기준으로 반영돼요. 참고용이니 전산 연체자명부의 금감원기준연체일자와 맞춰 보세요.</div></div>
     </div>
     <div class="row"><div><label>담당자</label><select id="dfAsg"><option value="">(지정 안 함)</option>${staff.map(m => `<option value="${esc(m.email)}" ${m.email === asg ? 'selected' : ''}>${esc(m.name || m.email)}</option>`).join('')}</select></div><div></div></div>
     <label>관리내역</label><textarea id="dfMgN" rows="2" maxlength="500" placeholder="예: 담보물 재감정 의뢰, 채무자 면담 결과 등"></textarea>
@@ -536,7 +546,7 @@ function dbOpenForm(id){
     $('dfCauseBox').style.display = inst ? 'none' : ''; $('dfCycL').textContent = inst ? '원금·이자 납입주기' : '이자납입주기';
     if (inst) k.cause = '분할원금';
     const r = dbRule(k);
-    $('dfRuleHint').innerHTML = `📐 ${esc(r.why)}<br>⏳ 기한이익상실: ${r.acc === null ? (k.kind === '예탁금' ? '예탁금 결산일 기준이라 직접 입력해주세요' : '만기 경과 채권은 해당없음') : `연체기준일 +${r.acc}개월 (휴일이면 다음 영업일) 의 익일`}`;
+    $('dfRuleHint').innerHTML = `📐 ${esc(r.why)}<br>🏦 타행 연체: 타행연체일자 +3개월에 신용정보 등록 → 그 달 고정이하 (등록 1,500만원 미만이면 요주의)<br>⏳ 기한이익상실: ${r.acc === null ? (k.kind === '예탁금' ? '예탁금 결산일 기준이라 직접 입력해주세요' : '만기 경과 채권은 해당없음') : `내부연체기준일 +${r.acc}개월 (휴일이면 다음 영업일) 의 익일`}`;
   };
   document.querySelectorAll('input[name=dfRepR],input[name=dfCycR],input[name=dfCauseR]').forEach(r => r.addEventListener('change', dfRuleShow)); $('dfLoanK').onchange = dfRuleShow; dfRuleShow();
   const dfTog = () => { const sp = (document.querySelector('input[name=dfTypeR]:checked') || {}).value === '특수'; $('dfSpBox').style.display = sp ? '' : 'none'; $('dfGenBox').style.display = sp ? 'none' : ''; };
@@ -544,10 +554,10 @@ function dbOpenForm(id){
   $('dfAuto').onclick = () => {
     const sn = [$('dfSince').value, $('dfOb').value].filter(Boolean).sort()[0]; if (!sn) return alert('내부연체기준일이나 타행연체일자를 먼저 입력해주세요.');
     const k = dfCond(); if (k.repay === '분할상환') k.cause = '분할원금';
-    const r = dbRule(k), own = $('dfSince').value, acc = r.acc !== null && own ? dbBizNextDay(dbAddM(own, r.acc)) : '';
+    const x = dbCalc(k, $('dfSince').value, $('dfOb').value), acc = x.acc;
     if (($('dfCau').value || $('dfFix').value || (acc && $('dfAccel').value && $('dfAccel').value !== acc)) && !confirm('이미 입력된 요주의·고정이하 분류일(과 기한이익상실일)을 덮어쓸까요?')) return;
-    $('dfCau').value = r.cau === null ? '' : dbAddM(sn, r.cau); $('dfFix').value = dbAddM(sn, r.fix); if (acc) $('dfAccel').value = acc;
-    toast(`${r.cau === null ? '요주의 해당없음' : '요주의 ' + $('dfCau').value} · 고정이하 ${$('dfFix').value}${acc ? ' · 기한이익상실 ' + acc : ''}`);
+    $('dfCau').value = x.cau; $('dfFix').value = x.fix; if (acc) $('dfAccel').value = acc;
+    toast(`${x.start ? '금감원 연체기산 ' + x.start + ' · ' : ''}${x.cau ? '요주의 ' + x.cau : '요주의 없음(타행 등록이 먼저)'} · 고정이하 ${x.fix}${x.fix === x.obFix ? '(타행)' : ''}${acc ? ' · 기한이익상실 ' + acc : ''}`);
   };
   $('dfAmt').oninput = () => { $('dfAmt').value = dbComma($('dfAmt').value); };
   $('dfMemo').value = c && c.memo ? c.memo : '';
