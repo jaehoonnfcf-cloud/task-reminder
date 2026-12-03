@@ -710,7 +710,7 @@
     <div id="event"></div>
     <div id="liq"></div>
     <div id="links"></div>
-    <div id="debt"><div class="seg" id="dbTabs"><button data-t="debt">📞 <span class="svlf">연체채권관리</span><span class="svls">연체채권</span></button><button data-t="survey">🏭 <span class="svlf">정책자금실태조사</span><span class="svls">실태조사</span></button><button data-t="fund" id="dbTabFund" style="display:none">💰 <span class="svlf">자금운영관리</span><span class="svls">자금</span></button></div><div id="debtMain"></div><div id="survey"></div><div id="fund"></div></div>
+    <div id="debt"><div class="seg" id="dbTabs"><button data-t="debt">📞 <span class="svlf">연체채권관리</span><span class="svls">연체채권</span></button><button data-t="survey">🏭 <span class="svlf">정책자금실태조사</span><span class="svls">실태조사</span></button><button data-t="fund" id="dbTabFund" style="display:none">💰 <span class="svlf">자금운영관리</span><span class="svls">자금</span></button><button data-t="budget" id="dbTabBudget" style="display:none">📑 <span class="svlf">예산편성 기초자료</span><span class="svls">예산</span></button></div><div id="debtMain"></div><div id="survey"></div><div id="fund"></div><div id="budget"></div></div>
     <div id="personal" style="display:none">
       <div id="pcal"></div>
       <div id="ptiles"></div>
@@ -970,7 +970,7 @@
   }
 
   async function reloadMembers(){
-    const { data } = await sb.from('team_members').select('email,name,perm_credit,perm_deposit,perm_appraisal,perm_debt,perm_perf,is_admin,avatar_v').order('name');
+    const { data } = await sb.from('team_members').select('email,name,perm_credit,perm_deposit,perm_appraisal,perm_debt,perm_perf,perm_budget_hq,perm_budget_br,is_admin,avatar_v').order('name');
     members = data || [];
     meRow = members.find(m => m.email === me) || meRow;
     await loadAvatars();
@@ -1109,7 +1109,7 @@
     const myOpen = (d) => tasks.filter(t => taskDiv(t) === d && isOpen(t) && isMine(t)).length;
     $('nCredit').textContent = myOpen('credit') || ''; $('nDeposit').textContent = myOpen('deposit') || '';
     $('nCredit').style.display = myOpen('credit') ? '' : 'none'; $('nDeposit').style.display = myOpen('deposit') ? '' : 'none';
-    const fundTab = debt && typeof dbTab !== 'undefined' && dbTab === 'fund';
+    const fundTab = debt && typeof dbTab !== 'undefined' && (dbTab === 'fund' || dbTab === 'budget');
     const w = !home && !ev && !liq && !lnk && !fundTab && (personal || canWrite(divn));   // debt 도 canWrite('debt'), 현황판에는 새 업무 버튼 없음
     $('newBtn').style.display = w ? '' : 'none';
     { const full = debt ? (typeof dbTab !== 'undefined' && dbTab === 'survey' ? '＋ 조사 대상 등록' : '＋ 연체채권 등록') : personal ? '＋ 개인 할 일' : appr ? (typeof apTab !== 'undefined' && apTab === 'rti' ? '＋ 새 RTI 계산' : typeof apTab !== 'undefined' && apTab === 'dep' ? '＋ 새 차감계산' : typeof apTab !== 'undefined' && apTab === 'fire' ? '＋ 새 화재보험 판단' : '＋ 새 감정평가 의뢰') : '＋ 새 업무',
@@ -1503,6 +1503,9 @@
         .on('postgres_changes', { event: '*', schema: 'public', table: 'perf_year' }, () => { if (typeof schedulePerf === 'function') schedulePerf(); })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'personal_events' }, () => { if (typeof schedulePcal === 'function') schedulePcal(); })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'debt_cases' }, () => { if (typeof scheduleDebt === 'function') scheduleDebt(); })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'budget_vals' }, (p) => { if (typeof bgOnRemote === 'function') bgOnRemote('vals', p); })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'budget_years' }, (p) => { if (typeof bgOnRemote === 'function') bgOnRemote('years', p); })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'budget_submit' }, (p) => { if (typeof bgOnRemote === 'function') bgOnRemote('submit', p); })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'fund_days' }, () => { if (typeof loadFund === 'function' && typeof divn !== 'undefined' && divn === 'debt') loadFund(); })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'link_cats' }, () => { if (typeof scheduleLinks === 'function') scheduleLinks(); })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'links' }, () => { if (typeof scheduleLinks === 'function') scheduleLinks(); })
@@ -2205,6 +2208,7 @@
         <div class="perms">
           <div class="pg"><b>업무</b>${ck('perm_credit', '대출')}${ck('perm_deposit', '공통')}${ck('perm_appraisal', '담보심사')}${ck('perm_debt', '사후관리')}</div>
           <div class="pg" title="현황판 여수신 실적·유동성 자료 입력"><b>현황판</b>${ck('perm_perf', '실적입력')}</div>
+          <div class="pg" title="사후관리 > 예산편성 기초자료: 본점/지점 과목 입력"><b>예산편성</b>${ck('perm_budget_hq', '본점 입력')}${ck('perm_budget_br', '지점 입력')}</div>
           <div class="pg"><b>관리</b>${ck('is_admin', '관리자', self ? 'disabled title="본인의 관리자 권한은 해제할 수 없어요"' : '', 'adm')}</div>
         </div></div>`;
     }).join('') || '<div class="blk-empty">등록된 담당자가 없어요.</div>';
@@ -2270,10 +2274,11 @@
 <script src="appraisal.js?v=54"></script>
 <script src="appreply.js?v=2"></script>
 <script src="calendar.js?v=6"></script>
-<script src="debt.js?v=43"></script>
+<script src="debt.js?v=44"></script>
 <script src="debtreport.js?v=25"></script>
 <script src="survey.js?v=12"></script>
 <script src="fund.js?v=3"></script>
+<script src="budget.js?v=1"></script>
 <script src="rti.js?v=7"></script>
 <script src="deposit.js?v=5"></script>
 <script src="event.js?v=4"></script>
