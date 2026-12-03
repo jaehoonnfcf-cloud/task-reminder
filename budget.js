@@ -75,7 +75,7 @@ function bgSet(y){
   const s = Object.assign({}, (y || bgCur() || {}).settings || {});
   s.rates = Object.assign(Object.fromEntries(BG_RATES.map(([k, , , d]) => [k, d])), s.rates || {});
   s.reservePct = s.reservePct ?? 10; s.reserveAuto = s.reserveAuto !== false; s.balanceItem = s.balanceItem || 'hq.in.m12';
-  s.round = s.round ?? 10; s.growth = Object.assign({}, s.growth || {}); s.extra = s.extra || [];
+  s.round = s.round ?? 10; s.pnlBasis = s.pnlBasis || 'plan'; s.ftp = s.ftp ?? null; s.growth = Object.assign({}, s.growth || {}); s.extra = s.extra || [];
   s.baseDate = s.baseDate || `${(y || bgCur() || { year: bgYear }).year - 1}-11-30`;
   return s;
 }
@@ -258,9 +258,12 @@ function bgRefreshSoon(){ clearTimeout(bgRefT); bgRefT = setTimeout(() => { if (
   .bgform{ display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:10px 14px; } .bgform label{ font-size:12.5px; font-weight:700; color:#44546f; display:flex; flex-direction:column; gap:4px; } .bgform input,.bgform select{ min-height:38px; }
   .bgtgs{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-bottom:10px; } .bgtg{ background:#fff8e6; border:1px solid #f5dfa8; border-radius:16px; padding:10px 14px; } .bgtg .k{ font-size:12.5px; font-weight:800; color:#7a4500; } .bgtg .v{ font-size:18px; font-weight:800; font-variant-numeric:tabular-nums; } .bgtg .d{ font-size:12.5px; color:#44546f; margin-top:2px; } .bgtg .ok{ color:#0a7a2a; font-weight:800; } .bgtg .bad{ color:#b42318; font-weight:800; }
   .bgbarx{ height:6px; border-radius:99px; background:#f1e3bf; margin-top:6px; overflow:hidden; } .bgbarx i{ display:block; height:100%; background:#257de0; border-radius:99px; }
+  .bgdiag{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px 18px; font-size:13.5px; } .bgdiag h4{ margin:4px 0 4px; font-size:14px; } .bgdiag ul{ margin:0; padding-left:18px; line-height:1.65; } .bgdiag .pos{ color:#0a7a2a; } .bgdiag .neg{ color:#b42318; } .bgdiag .mut{ color:var(--muted); }
+  .bgph{ margin:2px 0 6px; font-size:14px; letter-spacing:.2em; } .bgph small{ letter-spacing:0; font-weight:500; color:var(--muted); }
+  .bgt.bgpt{ min-width:560px; } .bgt input.bgi.bgr{ width:72px; } .bgt .pos{ color:#0a7a2a; }
   .bgsubok{ font-size:12.5px; font-weight:800; color:#0a7a2a; }
   @media (max-width:1100px){ .bgkpi{ grid-template-columns:repeat(3,minmax(0,1fr)); } .bgflow{ grid-template-columns:repeat(2,minmax(0,1fr)); } }
-  @media (max-width:760px){ .bgtgs{ grid-template-columns:1fr; } .bgkpi{ grid-template-columns:repeat(2,minmax(0,1fr)); } .bgtwo{ grid-template-columns:1fr; } .bgflow{ grid-template-columns:1fr; } .bgt td:first-child{ min-width:130px; } .bgt input.bgi{ width:96px; } }`;
+  @media (max-width:760px){ .bgdiag{ grid-template-columns:1fr; } .bgtgs{ grid-template-columns:1fr; } .bgkpi{ grid-template-columns:repeat(2,minmax(0,1fr)); } .bgtwo{ grid-template-columns:1fr; } .bgflow{ grid-template-columns:1fr; } .bgt td:first-child{ min-width:130px; } .bgt input.bgi{ width:96px; } }`;
   document.head.appendChild(st);
   const tip = document.createElement('div'); tip.className = 'bgtip'; tip.id = 'bgTip'; document.body.appendChild(tip);
 })();
@@ -276,7 +279,7 @@ function renderBudget(){
   if (el.dataset.sig === sig && ae && el.contains(ae) && (ae.tagName === 'INPUT' || ae.tagName === 'SELECT')) return bgRefresh();
   el.dataset.sig = sig;
   const adm = bgAdmin(), cur = bgCur();
-  if (!['sum', 'hq', 'br', 'set'].includes(bgTab)) bgTab = meRow && !adm && meRow.perm_budget_hq && !meRow.perm_budget_br ? 'hq' : meRow && !adm && meRow.perm_budget_br && !meRow.perm_budget_hq ? 'br' : 'sum';
+  if (!['sum', 'hq', 'br', 'pnl', 'set'].includes(bgTab)) bgTab = meRow && !adm && meRow.perm_budget_hq && !meRow.perm_budget_br ? 'hq' : meRow && !adm && meRow.perm_budget_br && !meRow.perm_budget_hq ? 'br' : 'sum';
   if (bgTab === 'set' && !adm) bgTab = 'sum';
   if (!cur){
     const ny = bgDefaultYear();
@@ -287,13 +290,13 @@ function renderBudget(){
   const L = bgLabels(), sub = (sc) => bgSubmit.find(x => x.scope === BG_SC[sc]);
   const stChip = (sc) => { const x = sub(sc); return x ? `<span class="bgst ok" title="${esc(nameOf(x.submitted_by))} · ${esc(String(x.submitted_at).slice(0, 16).replace('T', ' '))}">✓ ${BG_SC[sc]} 입력완료${bgEditedAfter(sc) ? ' (이후 수정됨)' : ''}</span>` : `<span class="bgst">✎ ${BG_SC[sc]} 작성중</span>`; };
   el.innerHTML = `<div class="bgbar"><select id="bgYearSel" title="편성연도">${bgYears.map(y => `<option value="${y.year}" ${y.year === bgYear ? 'selected' : ''}>${y.year}년 예산편성</option>`).join('')}</select>
-      <span class="bgtabs">${[['sum', '📊 총괄(합산)'], ['hq', '🏢 본점 입력'], ['br', '🏬 지점 입력'], ...(adm ? [['set', '⚙ 설정']] : [])].map(([k, n]) => `<button data-tab="${k}" class="${bgTab === k ? 'on' : ''}">${n}</button>`).join('')}</span>
+      <span class="bgtabs">${[['sum', '📊 총괄(합산)'], ['hq', '🏢 본점 입력'], ['br', '🏬 지점 입력'], ['pnl', '💹 손익구조'], ...(adm ? [['set', '⚙ 설정']] : [])].map(([k, n]) => `<button data-tab="${k}" class="${bgTab === k ? 'on' : ''}">${n}</button>`).join('')}</span>
       <span style="flex:1"></span>${stChip('hq')}${stChip('br')}${cur.locked ? '<span class="bgst lock">🔒 확정(잠금)</span>' : ''}
       <button class="btn small" data-a="print">🖨 보고서</button><button class="btn small" data-a="xlsx">📥 엑셀</button></div>
     <div class="bgchk sticky" id="bgChecks"></div>
     <div id="bgBody"></div>`;
   const body = $('bgBody');
-  body.innerHTML = bgTab === 'sum' ? bgSumHtml() : bgTab === 'set' ? bgSetHtml() : bgScopeHtml(bgTab);
+  body.innerHTML = bgTab === 'sum' ? bgSumHtml() : bgTab === 'set' ? bgSetHtml() : bgTab === 'pnl' ? bgPnlHtml() : bgScopeHtml(bgTab);
   bgRefresh();
   if (bgTab === 'sum') bgDrawCharts();
 }
@@ -409,7 +412,7 @@ function bgSumHtml(){
     <div class="bgsec"><h3>조달 · 운용 구성 <small>(${L.prev} vs ${L.y} 예산 · 막대 안 숫자는 구성비)</small></h3><div class="bgtwo"><div><div class="bgleg">${['요구불', '저축성', '자금수수', '차입금'].map((k, i) => `<span><i style="background:${BG_CAT[i]}"></i>${k}</span>`).join('')}</div><div class="bgchart" id="bgCh2a"></div></div>
       <div><div class="bgleg">${['상호대출', '정책대출', '대내예치', '대외예치'].map((k, i) => `<span><i style="background:${BG_CAT[i]}"></i>${k}</span>`).join('')}</div><div class="bgchart" id="bgCh2b"></div></div></div></div>
     <div class="bgsec"><h3>본점 · 지점 수신 / 여신 <small>(${L.prev} → ${L.y} 예산 · 점선 = ${L.y} 목표 · 여신은 상호금융대출)</small></h3><div class="bgleg"><span><i style="background:${BG_SERIES.prev}"></i>${L.prev}</span><span><i style="background:${BG_SERIES.nov}"></i>${L.nov}</span><span><i style="background:${BG_SERIES.plan}"></i>${L.y} 예산</span></div><div class="bgchart" id="bgCh4"></div></div>`;
-  return `${kpis}${bgTgtTable()}${charts}${review}${rep}${ibx}${bgContribHtml('all')}${bgDetailHtml()}`;
+  return `${kpis}${bgTgtTable()}${bgPnlSumHtml()}${charts}${review}${rep}${ibx}${bgContribHtml('all')}${bgDetailHtml()}`;
 }
 function bgTgtTable(print){
   const L = bgLabels(), a = bgCalc('prev'), n = bgCalc('nov'), b = bgCalc('plan');
@@ -458,6 +461,8 @@ function bgSetHtml(){
       <label>상환준비예치금 비율(%)<input data-s="reservePct" inputmode="decimal" value="${s.reservePct}" /></label>
       <label>상환준비예치금 계산<select data-s="reserveAuto"><option value="1" ${s.reserveAuto ? 'selected' : ''}>${L.y} 예산은 자동(예수금 × 비율)</option><option value="0" ${!s.reserveAuto ? 'selected' : ''}>직접 입력(불일치 경고)</option></select></label>
       <label>차액 조정 과목<select data-s="balanceItem">${inItems.map(it => `<option value="${esc(it.key)}" ${it.key === s.balanceItem ? 'selected' : ''}>${esc((it.sub ? it.sub + ' ' : '') + it.lab)}</option>`).join('')}</select></label>
+      <label>손익 평잔 기준<select data-s="pnlBasis"><option value="plan" ${s.pnlBasis !== 'mid' ? 'selected' : ''}>${L.y} 예산 잔액</option><option value="mid" ${s.pnlBasis === 'mid' ? 'selected' : ''}>(${L.novShort} 잔액 + ${L.y} 예산) ÷ 2</option></select></label>
+      <label>손익 기준금리(%)<input data-s="ftp" inputmode="decimal" value="${s.ftp ?? ''}" placeholder="비우면 자동(중앙회 예치 평균)" /></label>
       <label>제안값 반올림 단위(백만원)<select data-s="round">${[1, 10, 50, 100, 500].map(u => `<option ${Number(s.round) === u ? 'selected' : ''}>${u}</option>`).join('')}</select></label>
     </div>
     <h4 style="margin:16px 0 6px">🎯 ${L.y}년 수신·여신 목표 <small class="muted" style="font-weight:500">(억원 · 현황판 목표와 같은 값 — 여기서 바꾸면 현황판도 같이 바뀌어요)</small></h4>
@@ -519,6 +524,7 @@ function bgRefresh(){
     box.style.borderLeft = `6px solid ${bad ? '#d93b2b' : list.some(x => x.lv === 'warn') ? '#f2a600' : '#1f845a'}`;
     box.innerHTML = list.map(x => `<div class="it ${x.lv}"><i>${ic[x.lv]}</i><span>${esc(x.t)}${x.fix === 'balance' && bgCanEdit('hq') ? ` <button class="btn small" data-a="balance" style="margin-left:6px">⚖ ${esc(bgItemName(bgSet().balanceItem))}에 반영</button>` : ''}${x.fix === 'alloc' && bgCanEdit(x.sc) ? ` <button class="btn small" data-a="alloc" data-sc="${x.sc}" data-kind="${x.kind}" style="margin-left:6px">🎯 목표에 맞춰 배분</button>` : ''}</span></div>`).join('');
   }
+  if (bgTab === 'pnl') bgPnlRefresh();
 }
 
 // ---------- 차트 (SVG) ----------
@@ -670,6 +676,7 @@ function bgWire(el){
     const tipEl = e.target.closest('[data-tip]'); if (tipEl && window.matchMedia('(hover:none)').matches){ const tip = $('bgTip'); tip.textContent = tipEl.getAttribute('data-tip'); tip.style.display = 'block'; tip.style.left = Math.max(8, Math.min(window.innerWidth - 200, e.clientX - 60)) + 'px'; tip.style.top = (e.clientY + 16) + 'px'; setTimeout(() => { tip.style.display = 'none'; }, 2500); return; }
     const b = e.target.closest('[data-a]'); if (!b) return;
     const a = b.dataset.a;
+    if (a === 'pnlsc'){ bgPnlSc = b.dataset.sc; try { localStorage.setItem('bgPnlSc', bgPnlSc); } catch (x) {} return bgRerender(); }
     if (a === 'prop'){
       const it = bgItems().find(x => x.key === b.dataset.k); if (!it || !bgCanEdit(it.sc)) return;
       const v = Number(b.dataset.v), inp = el.querySelector(`input.bgi[data-k="${CSS.escape(it.key)}"][data-c="plan"]`); if (inp) inp.value = bgF(v);
@@ -716,7 +723,7 @@ function bgWire(el){
       const d = bgSetDraft; if (!d) return;
       const num = (x, lab, lo = 0, hi = 100) => { if (x === '' || x === null || x === undefined) return null; const v = Number(String(x).replace(/[^0-9.\-]/g, '')); if (!isFinite(v) || v < lo || v > hi) throw new Error(`${lab} 값을 확인해주세요`); return v; };
       try {
-        const out = { baseDate: d.baseDate, reservePct: num(d.reservePct, '상환준비예치금 비율') ?? 10, reserveAuto: !!d.reserveAuto, balanceItem: d.balanceItem, round: num(d.round, '반올림 단위', 0, 100000) ?? 10,
+        const out = { baseDate: d.baseDate, reservePct: num(d.reservePct, '상환준비예치금 비율') ?? 10, reserveAuto: !!d.reserveAuto, balanceItem: d.balanceItem, round: num(d.round, '반올림 단위', 0, 100000) ?? 10, pnlBasis: d.pnlBasis === 'mid' ? 'mid' : 'plan', ftp: num(d.ftp, '손익 기준금리', 0, 30),
           rates: Object.fromEntries(BG_RATES.map(([k, lab]) => [k, num(d.rates[k], lab, 0, 30)])), growth: Object.fromEntries(BG_GROUPS.map(G => [G.g, num(d.growth[G.g], `${G.short} 증가율`, -100, 1000)]).filter(([, v]) => v !== null)), extra: d.extra };
         if (await bgSaveYear({ settings: Object.assign({}, bgCur().settings, out) })){ toast('💾 설정을 저장했어요'); bgSetDraft = null; await loadBudget(); }
       } catch (x){ alert(x.message); }
@@ -770,6 +777,9 @@ async function bgNewYear(y){
     const rows = (data || []).filter(r => r.val !== null).map(r => ({ year: y, item: r.item, scope: r.scope, col: 'prev', val: r.val, updated_by: me }));
     // 자동 상환준비예치금은 저장값이 없으니 계산값으로 넣는다
     if (prevY && bgSet(prevY).reserveAuto){ const keep = bgYear; bgYear = y - 1; await bgLoadYear(); const res = bgCalc('plan').res; bgYear = keep; const i = rows.findIndex(r => r.item === 'hq.in.rsv'); if (i >= 0) rows[i].val = res; else rows.push({ year: y, item: 'hq.in.rsv', scope: '본점', col: 'prev', val: res, updated_by: me }); }
+    // 과목별 금리: 전년 금리(prate)로, 새해 금리(rate)의 시작값으로 복사
+    const { data: rt } = await sb.from('budget_vals').select('item,scope,val').eq('year', y - 1).eq('col', 'rate');
+    (rt || []).filter(r => r.val !== null).forEach(r => { rows.push({ year: y, item: r.item, scope: r.scope, col: 'prate', val: r.val, updated_by: me }); rows.push({ year: y, item: r.item, scope: r.scope, col: 'rate', val: r.val, updated_by: me }); });
     for (let i = 0; i < rows.length; i += 300){ const r = await sb.from('budget_vals').upsert(rows.slice(i, i + 300), { onConflict: 'year,item,col' }); if (r.error) alert(r.error.message); }
   }
   toast(`📑 ${y}년 편성을 만들었어요`); bgYear = y; await loadBudget();
@@ -842,7 +852,8 @@ async function bgExport(){
     [], ['상환준비예치금', b.res, `예수금 × ${bgSet().reservePct}% = ${bgF(b.resReq, 1)}`]];
   const ws = XLSX.utils.aoa_to_sheet(sum); ws['!cols'] = [{ wch: 26 }, ...Array(9).fill({ wch: 14 })];
   XLSX.utils.book_append_sheet(wb, ws, '총괄');
-  wb.SheetNames.unshift(wb.SheetNames.pop());
+  { const w2 = XLSX.utils.aoa_to_sheet(bgPnlSheet()); w2['!cols'] = [{ wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 28 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 12 }]; XLSX.utils.book_append_sheet(wb, w2, '손익추정'); }
+  wb.SheetNames.unshift(...wb.SheetNames.splice(wb.SheetNames.indexOf('총괄'), 1));   // 총괄을 맨 앞으로
   XLSX.writeFile(wb, `예산편성기초자료_${L.y}.xlsx`);
 }
 
@@ -908,6 +919,7 @@ function bgPrint(){
     ['예산편성 그래프', `<div class="grid4"><div class="ch"><h2>과목군별 비교</h2>${leg3}${bgGroupedBars(d.groups, d.series, 720, 260)}</div><div class="ch"><h2>${L.prevY} 대비 증감 <small>(${L.y} 예산 − ${L.prev})</small></h2>${bgDiverge(d.delta, 600)}</div>
       <div class="ch"><h2>조달 · 운용 구성</h2><div class="leg">${['요구불', '저축성', '자금수수', '차입금'].map((k, i) => `<i style="background:${BG_CAT[i]}"></i>${k}`).join('')}</div>${bgStackBars(d.srcRows, ['요구불', '저축성', '자금수수', '차입금'], 600)}<div class="leg">${['상호대출', '정책대출', '대내예치', '대외예치'].map((k, i) => `<i style="background:${BG_CAT[i]}"></i>${k}`).join('')}</div>${bgStackBars(d.useRows, ['상호대출', '정책대출', '대내예치', '대외예치'], 600)}</div>
       <div class="ch"><h2>본점 · 지점 수신 / 여신 <small>(점선 = ${L.y} 목표)</small></h2>${leg3}${bgGroupedBars(d.branch, d.series, 720, 260, d.marks)}</div></div>`],
+    ['손익 구조 (추정)', bgPnlPrint()],
     ['본점 과목별 내역', detail('hq')],
     ['지점 과목별 내역', detail('br')],
   ];
