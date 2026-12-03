@@ -10,6 +10,16 @@ const lkInitial = (t) => { const m = String(t).trim().match(/[0-9A-Za-z가-힣]/
 const lkOf = (cid) => lkRows.filter(r => r.cat_id === cid).sort((a, b) => a.sort - b.sort || a.id - b.id);
 const lkNormUrl = (u) => String(u).trim().replace(/^https?:\/\/(www\.)?/i, '').replace(/\/+$/, '').toLowerCase();
 const lkA = 'target="_blank" rel="noopener noreferrer"';
+// 사이트 아이콘(파비콘): 관리자가 넣은 아이콘 주소가 있으면 그것, 없으면 구글 파비콘 서비스로 자동. 내부 IP·localhost 는 조회하지 않음.
+// 이미지를 못 받으면 글자 아이콘이 그대로 남는다. 한 번 받은 아이콘은 다시 그릴 때 깜빡이지 않도록 기억해 둔다.
+const lkFavDone = new Set();
+function lkIconSrc(r){
+  if (r.icon) return r.icon;
+  let h; try { h = new URL(r.url).hostname; } catch (e) { return ''; }
+  if (!h || /^(\d+\.){3}\d+$|^localhost$|^\[|\.local$/i.test(h)) return '';
+  return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(h)}&sz=64`;
+}
+function lkFavOk(img){ if (img.naturalWidth < 2) return img.remove(); lkFavDone.add(img.getAttribute('src')); img.parentElement.classList.add('fav'); }
 
 (function(){
   const st = document.createElement('style');
@@ -31,7 +41,9 @@ const lkA = 'target="_blank" rel="noopener noreferrer"';
   .lk .tx{ flex:1; min-width:0; }
   .lk b{ display:block; font-size:14.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .lk .d{ display:block; font-size:12px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .lkic{ flex:none; width:36px; height:36px; border-radius:11px; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800; font-size:14.5px; }
+  .lkic{ flex:none; position:relative; overflow:hidden; width:36px; height:36px; border-radius:11px; display:flex; align-items:center; justify-content:center; background:var(--c); color:#fff; font-weight:800; font-size:14.5px; }
+  .lkic img{ position:absolute; left:18%; top:18%; width:64%; height:64%; object-fit:contain; opacity:0; }
+  .lkic.fav{ background:#fff; color:transparent; box-shadow:inset 0 0 0 1px #e6e2d9; } .lkic.fav img{ opacity:1; }
   .lkx{ flex:none; color:#b5bac6; font-size:14px; }
   .lkstar{ color:#f5a524; }
   .lkempty{ background:#fff; border-radius:22px; box-shadow:var(--sh); padding:40px 20px; text-align:center; color:var(--muted); }
@@ -64,6 +76,7 @@ const lkA = 'target="_blank" rel="noopener noreferrer"';
     <label>사이트 이름 <span style="color:var(--danger)">*</span></label><input id="lkfTitle" maxlength="80" placeholder="예: 인터넷등기소" />
     <label>주소 <span style="color:var(--danger)">*</span></label><input id="lkfUrl" maxlength="2000" inputmode="url" placeholder="https://..." autocomplete="off" />
     <label>설명 (선택)</label><input id="lkfNote" maxlength="100" placeholder="예: 등기부등본 열람·발급" />
+    <label>아이콘 이미지 주소 (선택 · 비우면 사이트 아이콘 자동)</label><div style="display:flex;gap:10px;align-items:center"><span id="lkfIcoPv"></span><input id="lkfIcon" maxlength="2000" inputmode="url" placeholder="https://.../logo.png" autocomplete="off" /></div>
     <label class="chk"><input type="checkbox" id="lkfPin" /> ★ 자주 쓰는 사이트 (맨 위에 표시)</label>
     <p class="muted" style="margin:12px 0 0;line-height:1.5">⚠ 비밀번호·아이디 같은 정보는 이름이나 설명에 적지 마세요. 팀원 모두에게 보여요.</p>
     <div class="acts" style="margin-top:18px;display:flex;gap:8px"><button class="btn primary" data-lf="save" style="min-height:44px;padding:8px 26px">저장</button><button class="btn" data-lf="close" style="min-height:44px">취소</button></div></div>`;
@@ -73,7 +86,7 @@ const lkA = 'target="_blank" rel="noopener noreferrer"';
 async function loadLinks(){
   const [c, l] = await Promise.all([
     sb.from('link_cats').select('id,name,sort').order('sort').order('id'),
-    sb.from('links').select('id,cat_id,title,url,note,pinned,sort').order('sort').order('id')]);
+    sb.from('links').select('id,cat_id,title,url,note,icon,pinned,sort').order('sort').order('id')]);
   if (c.error || l.error) return;
   lkCats = c.data || []; lkRows = l.data || [];
   if (typeof divn !== 'undefined' && divn === 'links') renderLinks();
@@ -81,7 +94,10 @@ async function loadLinks(){
 }
 let lkTimer = null; const scheduleLinks = () => { clearTimeout(lkTimer); lkTimer = setTimeout(() => { if (me) loadLinks(); }, 400); };
 
-function lkIcon(r){ return `<span class="lkic" style="background:${lkColor(r.title)}">${esc(lkInitial(r.title))}</span>`; }
+function lkIcon(r){
+  const src = lkIconSrc(r), ok = src && lkFavDone.has(src);
+  return `<span class="lkic${ok ? ' fav' : ''}" style="--c:${lkColor(r.title)}">${esc(lkInitial(r.title))}${src ? `<img src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" onload="lkFavOk(this)" onerror="this.remove()" />` : ''}</span>`;
+}
 function renderLinks(){
   const el = $('links'), focused = document.activeElement && document.activeElement.id === 'lkQ';
   const q = lkQ.trim().toLowerCase(), hit = (r) => !q || `${r.title} ${r.note} ${r.url}`.toLowerCase().includes(q);
@@ -130,8 +146,12 @@ function openLinkForm(r){
   lkEdit = r;
   $('lkfH').textContent = r.id ? '링크 수정' : '링크 추가';
   $('lkfCat').innerHTML = lkCats.map(c => `<option value="${c.id}" ${c.id === r.cat_id ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
-  $('lkfTitle').value = r.title || ''; $('lkfUrl').value = r.url || ''; $('lkfNote').value = r.note || ''; $('lkfPin').checked = !!r.pinned;
+  $('lkfTitle').value = r.title || ''; $('lkfUrl').value = r.url || ''; $('lkfNote').value = r.note || ''; $('lkfIcon').value = r.icon || ''; $('lkfPin').checked = !!r.pinned; lkIcoPreview();
   $('lkFormOv').style.display = 'block'; setTimeout(() => $('lkfTitle').focus(), 30);
+}
+function lkIcoPreview(){
+  let url = $('lkfUrl').value.trim(); if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url;
+  $('lkfIcoPv').innerHTML = lkIcon({ title: $('lkfTitle').value.trim() || '?', url, icon: $('lkfIcon').value.trim() });
 }
 function closeLinkForm(){ $('lkFormOv').style.display = 'none'; lkEdit = null; }
 async function saveLinkForm(){
@@ -144,7 +164,9 @@ async function saveLinkForm(){
   if (!cat_id) return alert('분류를 골라 주세요.');
   const dup = lkRows.find(x => x.id !== lkEdit.id && lkNormUrl(x.url) === lkNormUrl(url));
   if (dup && !confirm(`같은 주소가 이미 '${dup.title}'(으)로 등록돼 있어요. 그래도 저장할까요?`)) return;
-  const row = { title, url, note, cat_id, pinned };
+  const icon = $('lkfIcon').value.trim();
+  if (icon && !/^https?:\/\/\S+$/i.test(icon)) return alert('아이콘 주소는 http:// 또는 https:// 로 시작해야 해요.');
+  const row = { title, url, note, icon, cat_id, pinned };
   if (!lkEdit.id || lkEdit.cat_id !== cat_id){ const last = lkOf(cat_id).pop(); row.sort = last ? last.sort + 10 : 0; }
   const ok = await lkRun(lkEdit.id ? sb.from('links').update(row).eq('id', lkEdit.id) : sb.from('links').insert(row), lkEdit.id ? '✏️ 수정했어요' : '🔗 추가했어요');
   if (ok) closeLinkForm();
@@ -181,7 +203,10 @@ async function importBookmarks(file){
   await loadLinks();
 }
 
-document.addEventListener('input', (e) => { if (e.target.id === 'lkQ'){ lkQ = e.target.value; renderLinks(); } });
+document.addEventListener('input', (e) => {
+  if (e.target.id === 'lkQ'){ lkQ = e.target.value; renderLinks(); }
+  if (['lkfTitle', 'lkfUrl', 'lkfIcon'].includes(e.target.id)){ clearTimeout(lkIcoPreview.t); lkIcoPreview.t = setTimeout(lkIcoPreview, 400); }
+});
 document.addEventListener('click', async (e) => {
   const lf = e.target.closest('[data-lf]');
   if (lf){ if (lf.dataset.lf === 'close') closeLinkForm(); else if (lf.dataset.lf === 'save') saveLinkForm(); return; }

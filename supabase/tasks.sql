@@ -1039,3 +1039,6 @@ create policy lk_upd on public.links for update to authenticated using (is_admin
 create policy lk_del on public.links for delete to authenticated using (is_admin());
 grant select, insert, update, delete on public.link_cats, public.links to authenticated;
 alter publication supabase_realtime add table public.link_cats, public.links;
+
+-- 바로가기 아이콘 주소(선택): 비우면 화면에서 사이트 파비콘을 자동으로 불러오고(내부 IP 제외), 못 불러오면 글자 아이콘
+alter table public.links add column if not exists icon text not null default '' check (icon = '' or (icon ~* '^https?://' and char_length(icon) <= 2000));
