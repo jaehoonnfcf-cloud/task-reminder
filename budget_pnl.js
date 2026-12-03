@@ -136,11 +136,11 @@ function bgPnlOutHtml(sc){
 function bgPnlTables(sc){
   const L = bgLabels(), can = bgCanEdit(sc), items = bgItems().filter(it => it.sc === sc);
   // 내부금리(자금수수·본지점자금)는 비어 있으면 ⚙ 설정 요율을 흐리게 보여 줌. 본지점자금은 hq.ib 한 칸 — 본점·지점 화면이 같은 값을 씀
-  const rin = (it, col, o = {}) => { const k = o.key || it.key, ssc = o.sc || sc, ok = o.can ?? can, v = bgV(k, col), ph = o.ph === null || o.ph === undefined || o.ph === '' ? '%' : `${o.ph} (설정)`;
-    return ok ? `<input class="bgi bgr" data-k="${esc(k)}" data-c="${col}" data-sc="${ssc}" inputmode="decimal" placeholder="${ph}" value="${v === null ? '' : v}" />` : `<span data-o="ro.${esc(k)}.${col}">${v === null ? (o.ph ? bgPct(Number(o.ph)) : '') : bgPct(v)}</span>`; };
+  const rin = (it, col, o = {}) => { const k = o.key || it.key, ssc = o.sc || sc, ok = o.can ?? can, v = bgV(k, col), ph = o.ph === null || o.ph === undefined || o.ph === '' ? '%' : String(o.ph), tip = ph === '%' ? '' : ` title="비어 있으면 ⚙ 설정값 ${ph}% 사용"`;
+    return ok ? `<input class="bgi bgr" data-k="${esc(k)}" data-c="${col}" data-sc="${ssc}" inputmode="decimal" placeholder="${ph}"${tip} value="${v === null ? '' : v}" />` : `<span data-o="ro.${esc(k)}.${col}">${v === null ? (o.ph ? bgPct(Number(o.ph)) : '') : bgPct(v)}</span>`; };
   const st = bgSet().rates, ibIn = (col) => rin(null, col, { key: BG_INT.ib, sc: 'hq', can: bgCanEdit('hq'), ph: st.ib });
   const side = (sd) => {
-    let h = `<table class="bgt bgpt"><tr><th>과목</th><th>평잔</th><th>${L.y} 금리(%)</th><th>${sd === 'src' ? '이자비용' : '이자수익'}</th><th>비중</th><th title="10억 늘리면 1년 이익 변화 (백만원)">10억당 기여</th><th title="${L.prevY} 손익 비교용">${L.prevY} 금리</th></tr>`;
+    let h = `<table class="bgt bgpt"><tr><th>과목</th><th>평잔</th><th>${L.y} 금리%</th><th>${sd === 'src' ? '이자비용' : '이자수익'}</th><th>비중</th><th title="10억 늘리면 1년 이익 변화 (백만원)">10억당</th><th title="${L.prevY} 손익 비교용">${L.prevY} 금리%</th></tr>`;
     BG_GROUPS.filter(G => G.side === sd && G.sc.includes(sc)).forEach(G => {
       h += `<tr class="gh"><td colspan="7">${esc(G.lab)}</td></tr>`;
       items.filter(it => it.g === G.g).forEach(it => {
@@ -151,14 +151,14 @@ function bgPnlTables(sc){
       });
       h += `<tr class="sub"><td>${esc(G.short)} 소계 <span class="sb">평균 금리</span></td><td data-o="pg.${G.g}.b"></td><td data-o="pg.${G.g}.r"></td><td data-o="pg.${G.g}.a"></td><td data-o="pg.${G.g}.s" class="mut"></td><td data-o="pg.${G.g}.p"></td><td></td></tr>`;
     });
-    if ((sc === 'hq' && sd === 'src') || (sc === 'br' && sd === 'use')) h += `<tr class="drv"><td>본지점자금 <span class="sb" style="color:inherit">(${sc === 'hq' ? '지점에서 받음 · 본점 비용' : '본점에 맡김 · 지점 수익'})</span></td><td data-o="pg.ib.b"></td><td>${ibIn('rate')}<span class="bgauto" title="본지점자금 금리는 한 칸만 있어요 — 본점 비용 = 지점 수익이 항상 같은 금리">본점·지점 공통</span></td><td data-o="pg.ib.a"></td><td data-o="pg.ib.s" class="mut"></td><td data-o="pg.ib.p"></td><td>${ibIn('prate')}</td></tr>`;
+    if ((sc === 'hq' && sd === 'src') || (sc === 'br' && sd === 'use')) h += `<tr class="drv"><td>본지점자금 <span class="bgauto" title="본지점자금 금리는 한 칸만 있어요 — 본점 비용 = 지점 수익이 항상 같은 금리">본점·지점 공통 금리</span><div class="sb" style="color:inherit">${sc === 'hq' ? '지점에서 받음 · 본점 비용' : '본점에 맡김 · 지점 수익'}</div></td><td data-o="pg.ib.b"></td><td>${ibIn('rate')}</td><td data-o="pg.ib.a"></td><td data-o="pg.ib.s" class="mut"></td><td data-o="pg.ib.p"></td><td>${ibIn('prate')}</td></tr>`;
     h += `<tr class="tot"><td>${sd === 'src' ? '조달 합계 → 이자비용' : '운용 합계 → 이자수익'}</td><td data-o="pt.${sd}.b"></td><td data-o="pt.${sd}.r"></td><td data-o="pt.${sd}.a"></td><td>100%</td><td></td><td></td></tr>`;
     return h + '</table>';
   };
   const oth = (k, lab, hint) => { const key = `${sc}.pn.${k}`, v = bgV(key, 'plan'), pv = bgV(key, 'prev');
     return `<tr><td>${lab} <span class="sb">${hint}</span></td><td>${can ? `<input class="bgi" data-k="${key}" data-c="plan" data-sc="${sc}" inputmode="decimal" value="${v === null ? '' : bgF(v, v % 1 ? 2 : 0)}" />` : bgF(v)}</td><td>${can ? `<input class="bgi" data-k="${key}" data-c="prev" data-sc="${sc}" inputmode="decimal" value="${pv === null ? '' : bgF(pv, pv % 1 ? 2 : 0)}" />` : bgF(pv)}</td></tr>`; };
   return `<div class="bgsec"><h3>${BG_SC[sc]} 과목별 금리 <small>(금리를 넣으면 위 손익·진단이 바로 바뀌어요 · 엑셀에서 여러 줄 붙여넣기 가능)</small></h3>
-      <div class="bgtwo"><div class="bgsc"><h4 class="bgph">조 달 <small>→ 비용</small></h4>${side('src')}</div><div class="bgsc"><h4 class="bgph">운 용 <small>→ 수익</small></h4>${side('use')}</div></div></div>
+      <div class="bgpw"><div class="bgsc"><h4 class="bgph">조 달 <small>→ 비용</small></h4>${side('src')}</div><div class="bgsc"><h4 class="bgph">운 용 <small>→ 수익</small></h4>${side('use')}</div></div></div>
     <div class="bgsec"><h3>기타 영업수익 · 비용 <small>(선택 · 이자 외 수수료수익, 기타 영업비용 등 — 연간 금액)</small></h3><div class="bgsc"><table class="bgt" style="min-width:0;max-width:640px"><tr><th>항목</th><th>${L.y}</th><th>${L.prevY}</th></tr>
       ${oth('oi', '기타 영업수익', '수수료수익 등')}${oth('oc', '기타 영업비용', '이자 외 사업비용')}</table></div></div>`;
 }
@@ -169,7 +169,7 @@ function bgPnlAllHtml(){
     ${P.all.groups.filter(G => G.side === sd).map(G => `<tr><td>${esc(G.lab)}</td><td>${bgF(G.bal)}</td><td>${bgPct(G.rate)}</td><td><b>${bgF(G.amt, 1)}</b></td><td class="mut">${(G.share * 100).toFixed(1)}%</td><td class="${G.spread === null ? '' : G.spread >= 0 ? 'pos' : 'neg'}">${bgPp(G.spread)}</td></tr>`).join('')}
     <tr class="tot"><td>합계</td><td>${bgF(sd === 'src' ? P.all.srcBal : P.all.useBal)}</td><td>${bgPct(sd === 'src' ? P.all.costR : P.all.yieldR)}</td><td>${bgF(sd === 'src' ? P.all.exp : P.all.inc, 1)}</td><td>100%</td><td></td></tr></table>`;
   return `<div class="bgsec"><h3>과목군별 수익 · 비용 <small>(본점 + 지점 · 본지점자금은 내부 거래라 합산에서 상계)</small></h3>
-      <div class="bgtwo"><div class="bgsc"><h4 class="bgph">조 달 <small>→ 비용</small></h4>${gt('src')}</div><div class="bgsc"><h4 class="bgph">운 용 <small>→ 수익</small></h4>${gt('use')}</div></div></div>
+      <div class="bgpw"><div class="bgsc"><h4 class="bgph">조 달 <small>→ 비용</small></h4>${gt('src')}</div><div class="bgsc"><h4 class="bgph">운 용 <small>→ 수익</small></h4>${gt('use')}</div></div></div>
     <div class="bgsec"><h3>본점 · 지점 손익 비교 <small>(백만원)</small></h3>${bgPnlCompare(P, A)}
       <div class="bghint">본지점 이자는 지점 수익 = 본점 비용이라 합산에서는 0이 돼요 — 본점 + 지점 사업총이익 = 합산 사업총이익. 과목별 금리는 본점·지점 탭에서 넣어요.</div></div>`;
 }
