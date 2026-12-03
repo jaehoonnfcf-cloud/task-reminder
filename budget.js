@@ -891,8 +891,7 @@ function bgPrint(){
   h2{font-size:12.5px;margin:10px 0 4px;padding-left:7px;border-left:5px solid #111;page-break-after:avoid}h2 small{font-weight:500;color:#555;font-size:10.5px;margin-left:6px}
   table{width:100%;border-collapse:collapse}th,td{border:1px solid #555;padding:2px 5px;vertical-align:middle;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}th{background:#eee;font-size:10px;text-align:center}td.l{text-align:left;white-space:normal}
   .tot td{font-weight:800;background:#f0f0f0}.sub td{font-weight:700;background:#fafafa}.gh td{font-weight:800;background:#e8eefc;text-align:left}tr{page-break-inside:avoid}.page{page-break-after:always}.page:last-child{page-break-after:auto}
-  .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.ck{border:1px solid #555;padding:5px 8px;font-size:10.5px}.leg{font-size:10px;color:#444;margin:2px 0}.leg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin:0 3px 0 8px;vertical-align:-1px}
-  .sign{float:right;border-collapse:collapse;margin-top:-4px}.sign td,.sign th{border:1px solid #555;width:62px;text-align:center}.sign td{height:40px}`;
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.ck{border:1px solid #555;padding:5px 8px;font-size:10.5px}.leg{font-size:10px;color:#444;margin:2px 0}.leg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin:0 3px 0 8px;vertical-align:-1px}`;
   const R = b.review, T = Object.fromEntries('ABCDEFGH'.split('').map(k => [k, R.hq[k] + R.br[k]]));
   const rv = (k, v) => `<tr><td>${k}</td><td>${bgF(v.A)}</td><td>${bgF(v.B)}</td><td>${bgF(v.C)}</td><td><b>${bgF(v.D)}</b></td><td>${bgF(v.E)}</td><td>${bgF(v.F)}</td><td>${bgF(v.G)}</td><td><b>${bgF(v.H)}</b></td><td>${Math.abs(v.D - v.H) < 0.5 ? '일치' : '불일치'}</td></tr>`;
   const rep = [['예수금 요구불', (c) => bgG(c, 'dd')], ['예수금 저축성', (c) => bgG(c, 'sv')], ['예수금 소계', (c) => c.dep, 'sub'], ['자금수수', (c) => bgG(c, 'xf')], ['차입(정책자금)', (c) => bgG(c, 'bw')], ['자금조달 합계', (c) => c.src, 'tot'],
@@ -916,7 +915,7 @@ function bgPrint(){
     h += `<tr class="tot"><td class="l">${BG_SC[sc]} 조달 합계 / 운용 합계</td><td>${bgF(f(a)[0])} / ${bgF(f(a)[1])}</td><td>${bgF(f(n)[0])} / ${bgF(f(n)[1])}</td><td></td><td>${bgF(f(b)[0])} / ${bgF(f(b)[1])}</td><td></td><td></td><td></td></tr></table>`; return h; };
   const head = (t) => `<div class="org">${esc(org)}</div><div class="title"><h1>${t}</h1><div class="sub">${L.y}년 예산편성 · 잔액 기준일 ${esc(s.baseDate)} · 단위 : 백만원 · 출력 ${esc(kstToday())}${bgLocked() ? ' · 확정' : ' · 작성중'}</div></div>`;
   const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>예산편성 기초자료</title>${link}<style>${css}</style></head><body>
-  <div class="page"><table class="sign"><tr><th>담당</th><th>과장</th><th>상무</th><th>전무</th><th>조합장</th></tr><tr><td></td><td></td><td></td><td></td><td></td></tr></table>${head('예 산 편 성 기 초 자 료')}
+  <div class="page">${head('예 산 편 성 기 초 자 료')}
     <h2>점검 결과</h2><div class="ck">${ck.map(x => `${x.lv === 'ok' ? '✓' : x.lv === 'bad' ? '✗' : '!'} ${esc(x.t)}`).join('<br>') || '-'}</div>
     ${bgHasTarget() ? `<h2>${L.y} 목표 대비 <small>(수신 = 예수금, 여신 = 상호금융대출)</small></h2>${bgTgtTable(true)}` : ''}
     <h2>예산검토서식 <small>(${L.y} 예산)</small></h2><table><tr><th rowspan="2">구분</th><th colspan="4">자금조달</th><th colspan="4">자금운용</th><th rowspan="2">검토</th></tr><tr><th>수신예산(A)</th><th>자금수수(B)</th><th>본지점자금(C)</th><th>조달자금계(D)</th><th>여신예산(E)</th><th>본지점자금(F)</th><th>여유자금운용(G)</th><th>운용자금계(H)</th></tr>${rv('본점', R.hq)}${rv('지점', R.br)}<tr class="tot">${rv('합계', T).slice(4)}</table>
