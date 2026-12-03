@@ -1500,7 +1500,7 @@
         .on('postgres_changes', { event: '*', schema: 'public', table: 'liq_reports' }, () => { if (typeof scheduleLiq === 'function') scheduleLiq(); })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'liq_settings' }, () => { if (typeof scheduleLiq === 'function') scheduleLiq(); })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'perf_orig' }, () => { if (typeof schedulePerf === 'function') schedulePerf(); })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'perf_year' }, () => { if (typeof schedulePerf === 'function') schedulePerf(); })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'perf_year' }, () => { if (typeof schedulePerf === 'function') schedulePerf(); if (typeof bgOnRemote === 'function') bgOnRemote('years'); })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'personal_events' }, () => { if (typeof schedulePcal === 'function') schedulePcal(); })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'debt_cases' }, () => { if (typeof scheduleDebt === 'function') scheduleDebt(); })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'budget_vals' }, (p) => { if (typeof bgOnRemote === 'function') bgOnRemote('vals', p); })
@@ -2278,7 +2278,7 @@
 <script src="debtreport.js?v=25"></script>
 <script src="survey.js?v=12"></script>
 <script src="fund.js?v=3"></script>
-<script src="budget.js?v=1"></script>
+<script src="budget.js?v=3"></script>
 <script src="rti.js?v=7"></script>
 <script src="deposit.js?v=5"></script>
 <script src="event.js?v=4"></script>

@@ -62,7 +62,7 @@ const BG_RATES = [['depins', '예금자보호기금 출연금', '예수금 평�
 const BG_SERIES = { prev: '#9aa3b2', nov: '#00a888', plan: '#257de0' };   // 전년 예산(기준, 회색) · 11월말 잔액(청록) · 새해 예산(파랑)
 const BG_CAT = ['#257de0', '#f47230', '#00b894', '#f2a600'];              // 구성 차트 (dataviz 기본 범주색 1~4 순서)
 
-let bgYears = [], bgYear = 0, bgVals = new Map(), bgSubmit = [], bgLoaded = false, bgLoading = false, bgSetDraft = null, bgItemsCache = null;
+let bgPerfY = {}, bgYears = [], bgYear = 0, bgVals = new Map(), bgSubmit = [], bgLoaded = false, bgLoading = false, bgSetDraft = null, bgItemsCache = null;
 let bgTab = (() => { try { return localStorage.getItem('bgTab') || ''; } catch (e) { return ''; } })();
 const bgPending = new Map();   // 저장 대기 중인 칸 (key|col → timer)
 
@@ -99,6 +99,14 @@ function bgItems(){
   }
   bgItemsCache = { y: bgYear, list }; return list;
 }
+// 연 목표(현황판 perf_year와 같은 값, 백만원): 수신 = 예수금(요구불+저축성), 여신 = 상호금융대출 — 예산검토서식의 수신예산(A)·여신예산(E)와 같은 기준
+function bgTargets(y = bgYear){ const r = bgPerfY[y] || {}, n = (v) => (v === null || v === undefined ? null : Number(v)); return { dep: { hq: n(r.dep_hq_t), br: n(r.dep_br_t) }, loan: { hq: n(r.loan_hq_t), br: n(r.loan_br_t) } }; }
+const bgHasTarget = (t = bgTargets()) => [t.dep.hq, t.dep.br, t.loan.hq, t.loan.br].some(v => v !== null);
+const bgEok = (v) => (v === null || v === undefined ? '' : `${bgF(v)} (${bgF(v / 100, v % 100 ? 1 : 0)}억)`);
+// 목표 대비 입력값: kind dep|loan, sc hq|br|all
+function bgTgtRow(kind, sc, c){ const t = bgTargets()[kind], tv = sc === 'all' ? (t.hq === null && t.br === null ? null : (t.hq || 0) + (t.br || 0)) : t[sc];
+  const val = (cc) => (kind === 'dep' ? (sc === 'hq' ? cc.depHq : sc === 'br' ? cc.depBr : cc.dep) : (sc === 'all' ? cc.S.hq.ln + cc.S.br.ln : cc.S[sc].ln));
+  return { t: tv, v: val(c || bgCalc('plan')), val }; }
 const bgV = (key, col) => { const r = bgVals.get(`${key}|${col}`); return r ? bgN(r.val) : null; };
 
 // ---------- 계산 (화면·총괄·인쇄·엑셀 공통) ----------
@@ -153,6 +161,12 @@ function bgChecks(){
   if (!anyPlan) { out.push({ lv: 'info', t: `${L.y} 예산이 아직 입력되지 않았어요. 본점·지점 화면에서 과목별로 입력하세요.` }); return { list: out, c }; }
   if (Math.abs(c.diff) >= 0.5) out.push({ lv: 'bad', t: c.diff > 0 ? `조달이 운용보다 ${bgF(c.diff)} 많아요 → 운용 ${bgF(c.diff)} 부족 (예치금·대출 편성을 늘리거나 조달을 줄이세요)` : `운용이 조달보다 ${bgF(-c.diff)} 많아요 → 조달 ${bgF(-c.diff)} 부족 (수신·자금수수를 늘리거나 운용을 줄이세요)`, fix: 'balance' });
   else out.push({ lv: 'ok', t: `조달 총계 = 운용 총계 (${bgF(c.src)}) 일치` });
+  const tg = bgTargets();
+  if (!bgHasTarget(tg)) out.push({ lv: 'warn', t: `${L.y}년 수신·여신 목표가 없어요 (⚙ 설정 또는 현황판 ⚙ 목표에서 입력)` });
+  else { const bad = [];
+    [['dep', '수신'], ['loan', '여신']].forEach(([k, n]) => ['hq', 'br'].forEach(sc => { const r = bgTgtRow(k, sc, c); if (r.t === null) return; const d = r.v - r.t;
+      if (Math.abs(d) >= 0.5){ bad.push(1); out.push({ lv: 'bad', t: `${BG_SC[sc]} ${n} ${L.y} 예산 ${bgF(r.v)} — 목표 ${bgF(r.t)}보다 ${bgF(Math.abs(d))} ${d < 0 ? '부족' : '초과'} (${n === '수신' ? '예수금 요구불+저축성' : '상호금융대출'} 합계 기준)`, sc, fix: 'alloc', kind: k }); } }));
+    if (!bad.length) out.push({ lv: 'ok', t: `수신·여신 예산 = ${L.y} 목표 일치 (수신 ${bgF((tg.dep.hq || 0) + (tg.dep.br || 0))} · 여신 ${bgF((tg.loan.hq || 0) + (tg.loan.br || 0))})` }); }
   if (!c.autoRes){ if (Math.abs(c.res - c.resReq) >= 0.5) out.push({ lv: 'bad', t: `상환준비예치금 ${bgF(c.res)} ≠ 예수금 합계 × ${s.reservePct}% = ${bgF(c.resReq, 1)} (불일치)` }); else out.push({ lv: 'ok', t: `상환준비예치금 = 예수금 × ${s.reservePct}% 일치` }); }
   else out.push({ lv: 'ok', t: `상환준비예치금 자동 = 예수금 ${bgF(c.dep)} × ${s.reservePct}% = ${bgF(c.res)}` });
   if (c.ib < 0) out.push({ lv: 'warn', t: `지점 운용(${bgF(c.brUse - c.ib)})이 지점 조달(${bgF(c.brSrc)})보다 많아 본점에서 ${bgF(-c.ib)} 지원해야 해요 (본지점자금 음수)` });
@@ -174,6 +188,7 @@ async function loadBudget(){
     const { data: ys, error } = await sb.from('budget_years').select('*').order('year', { ascending: false });
     if (error){ console.warn('예산편성 불러오기 실패', error.message); return; }
     bgYears = ys || []; bgItemsCache = null;
+    const py = await sb.from('perf_year').select('year,dep_hq_t,dep_br_t,loan_hq_t,loan_br_t'); if (!py.error) bgPerfY = Object.fromEntries((py.data || []).map(r => [r.year, r]));
     if (!bgYears.some(y => y.year === bgYear)) bgYear = bgYears.length ? bgYears[0].year : 0;
     await bgLoadYear();
     bgLoaded = true;
@@ -241,9 +256,11 @@ function bgRefreshSoon(){ clearTimeout(bgRefT); bgRefT = setTimeout(() => { if (
   .bgtip{ position:fixed; z-index:9999; pointer-events:none; background:#16181d; color:#fff; font-size:12.5px; line-height:1.5; padding:7px 10px; border-radius:10px; box-shadow:0 8px 20px rgba(0,0,0,.2); white-space:pre; display:none; }
   .bgrv{ width:100%; border-collapse:collapse; font-size:13.5px; min-width:760px; } .bgrv th,.bgrv td{ border:1px solid var(--line); padding:6px 8px; text-align:right; font-variant-numeric:tabular-nums; } .bgrv th{ background:#f6f7fb; font-size:12px; color:#44546f; text-align:center; } .bgrv td:first-child{ text-align:center; font-weight:800; } .bgrv .tot td{ background:#eef3ff; font-weight:800; }
   .bgform{ display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:10px 14px; } .bgform label{ font-size:12.5px; font-weight:700; color:#44546f; display:flex; flex-direction:column; gap:4px; } .bgform input,.bgform select{ min-height:38px; }
+  .bgtgs{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-bottom:10px; } .bgtg{ background:#fff8e6; border:1px solid #f5dfa8; border-radius:16px; padding:10px 14px; } .bgtg .k{ font-size:12.5px; font-weight:800; color:#7a4500; } .bgtg .v{ font-size:18px; font-weight:800; font-variant-numeric:tabular-nums; } .bgtg .d{ font-size:12.5px; color:#44546f; margin-top:2px; } .bgtg .ok{ color:#0a7a2a; font-weight:800; } .bgtg .bad{ color:#b42318; font-weight:800; }
+  .bgbarx{ height:6px; border-radius:99px; background:#f1e3bf; margin-top:6px; overflow:hidden; } .bgbarx i{ display:block; height:100%; background:#257de0; border-radius:99px; }
   .bgsubok{ font-size:12.5px; font-weight:800; color:#0a7a2a; }
   @media (max-width:1100px){ .bgkpi{ grid-template-columns:repeat(3,minmax(0,1fr)); } .bgflow{ grid-template-columns:repeat(2,minmax(0,1fr)); } }
-  @media (max-width:760px){ .bgkpi{ grid-template-columns:repeat(2,minmax(0,1fr)); } .bgtwo{ grid-template-columns:1fr; } .bgflow{ grid-template-columns:1fr; } .bgt td:first-child{ min-width:130px; } .bgt input.bgi{ width:96px; } }`;
+  @media (max-width:760px){ .bgtgs{ grid-template-columns:1fr; } .bgkpi{ grid-template-columns:repeat(2,minmax(0,1fr)); } .bgtwo{ grid-template-columns:1fr; } .bgflow{ grid-template-columns:1fr; } .bgt td:first-child{ min-width:130px; } .bgt input.bgi{ width:96px; } }`;
   document.head.appendChild(st);
   const tip = document.createElement('div'); tip.className = 'bgtip'; tip.id = 'bgTip'; document.body.appendChild(tip);
 })();
@@ -316,10 +333,17 @@ function bgScopeHtml(sc){
   const bal = sc === 'hq' && can ? `<button class="btn small" data-a="balance" title="조달·운용 차액을 조정 과목(${esc(bgItemName(s.balanceItem))})에 반영">⚖ 차액 맞추기 → ${esc(bgItemName(s.balanceItem))}</button>` : '';
   return `<div class="bgsec"><h3>${sc === 'hq' ? '🏢 본점' : '🏬 지점'} 과목별 입력 <small>(단위 : 백만원) ${can ? '· 칸을 고치면 바로 저장되고 다른 담당자 화면에도 실시간 반영' : '· 보기 전용 (입력 권한 없음)'}</small>
       <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">${can ? `<button class="btn small" data-a="fillprop" data-sc="${sc}" title="${L.y} 예산이 빈 칸에만 제안값을 넣어요">💡 빈 칸 제안값 채우기</button>${bal}${subm ? `<button class="btn small" data-a="unsubmit" data-sc="${sc}">입력완료 취소</button>` : `<button class="btn small primary" data-a="submit" data-sc="${sc}">✅ ${BG_SC[sc]} 입력완료</button>`}` : ''}</span></h3>
-    ${steps}
+    ${steps}${bgTgtStrip(sc, can)}
     <div class="bgsc"><table class="bgt">${head}${rows}</table></div>
     <div class="bghint">진도율 = ${L.novShort} 잔액 ÷ ${L.prev} · ${L.novShort} 대비 = ${L.y} 예산 − ${L.novShort} 잔액(앞으로 늘려야 할 금액) · ${L.prev}는 관리자가 엑셀 불러오기로 넣은 확정 예산이에요.${sc === 'br' ? ' 지점은 조달과 운용의 차이가 본지점자금으로 본점에 넘어가므로 항상 균형이에요 (음수면 본점에서 지원).' : ' 본점 조달에는 지점에서 넘어오는 본지점자금이 자동으로 들어가요.'}</div></div>
     ${bgContribHtml(sc)}`;
+}
+function bgTgtStrip(sc, can){
+  const L = bgLabels(), t = bgTargets();
+  const card = (k, n, what) => { const tv = t[k][sc]; return `<div class="bgtg"><div class="k">🎯 ${L.y} ${n} 목표 <span class="muted" style="font-weight:500">(${what})</span></div>
+    ${tv === null ? '<div class="v mut">목표 없음</div>' : `<div class="v">${bgEok(tv)}</div><div class="d">입력 합계 <b data-o="tg.${k}.${sc}.v"></b> · <span data-o="tg.${k}.${sc}.d"></span></div><div class="bgbarx"><i data-o="tg.${k}.${sc}.bar"></i></div>
+    ${can ? `<button class="btn small" data-a="alloc" data-sc="${sc}" data-kind="${k}" style="margin-top:6px" title="${L.novShort} 잔액(없으면 ${L.prev}) 비중대로 목표를 과목별로 나눠 ${L.y} 예산 칸에 넣어요">🎯 목표에 맞춰 과목별 배분</button>` : ''}`}</div>`; };
+  return `<div class="bgtgs">${card('dep', '수신', '예수금 요구불+저축성')}${card('loan', '여신', '상호금융대출')}</div>`;
 }
 const bgItemName = (key) => { const it = bgItems().find(x => x.key === key); return it ? `${BG_SC[it.sc]} ${it.sub ? it.sub + ' ' : ''}${it.lab}` : key; };
 
@@ -384,8 +408,16 @@ function bgSumHtml(){
     <div class="bgsec"><h3>${L.prevY} 대비 증감 <small>(${L.y} 예산 − ${L.prev}, 과목군별)</small></h3><div class="bgleg"><span><i style="background:#257de0"></i>증가</span><span><i style="background:#f47230"></i>감소</span></div><div class="bgchart" id="bgCh3"></div></div></div>
     <div class="bgsec"><h3>조달 · 운용 구성 <small>(${L.prev} vs ${L.y} 예산 · 막대 안 숫자는 구성비)</small></h3><div class="bgtwo"><div><div class="bgleg">${['요구불', '저축성', '자금수수', '차입금'].map((k, i) => `<span><i style="background:${BG_CAT[i]}"></i>${k}</span>`).join('')}</div><div class="bgchart" id="bgCh2a"></div></div>
       <div><div class="bgleg">${['상호대출', '정책대출', '대내예치', '대외예치'].map((k, i) => `<span><i style="background:${BG_CAT[i]}"></i>${k}</span>`).join('')}</div><div class="bgchart" id="bgCh2b"></div></div></div></div>
-    <div class="bgsec"><h3>본점 · 지점 수신 / 여신 <small>(${L.prev} → ${L.y} 예산)</small></h3><div class="bgleg"><span><i style="background:${BG_SERIES.prev}"></i>${L.prev}</span><span><i style="background:${BG_SERIES.nov}"></i>${L.nov}</span><span><i style="background:${BG_SERIES.plan}"></i>${L.y} 예산</span></div><div class="bgchart" id="bgCh4"></div></div>`;
-  return `${kpis}${charts}${review}${rep}${ibx}${bgContribHtml('all')}${bgDetailHtml()}`;
+    <div class="bgsec"><h3>본점 · 지점 수신 / 여신 <small>(${L.prev} → ${L.y} 예산 · 점선 = ${L.y} 목표 · 여신은 상호금융대출)</small></h3><div class="bgleg"><span><i style="background:${BG_SERIES.prev}"></i>${L.prev}</span><span><i style="background:${BG_SERIES.nov}"></i>${L.nov}</span><span><i style="background:${BG_SERIES.plan}"></i>${L.y} 예산</span></div><div class="bgchart" id="bgCh4"></div></div>`;
+  return `${kpis}${bgTgtTable()}${charts}${review}${rep}${ibx}${bgContribHtml('all')}${bgDetailHtml()}`;
+}
+function bgTgtTable(print){
+  const L = bgLabels(), a = bgCalc('prev'), n = bgCalc('nov'), b = bgCalc('plan');
+  if (!bgHasTarget()) return print ? '' : `<div class="bgsec"><h3>🎯 ${L.y} 목표 대비</h3><div class="muted" style="font-size:13.5px">${L.y}년 수신·여신 목표가 없어요. ${bgAdmin() ? '⚙ 설정에서 입력하세요.' : '관리자가 입력하면 여기에 비교가 나와요.'}</div></div>`;
+  const rows = []; [['dep', '수신'], ['loan', '여신']].forEach(([k, nm]) => ['hq', 'br', 'all'].forEach(sc => { const r = bgTgtRow(k, sc, b), p = r.val(a), v = r.val(n), d = r.t === null ? null : r.v - r.t;
+    rows.push(`<tr class="${sc === 'all' ? 'tot' : ''}"><td${print ? ' class="l"' : ''}>${nm} · ${sc === 'all' ? '합계' : BG_SC[sc]}</td><td>${bgF(r.t)}</td><td>${bgF(p)}</td><td>${r.t !== null && p ? `+${(((r.t - p) / p) * 100).toFixed(1)}%`.replace('+-', '−') : ''}</td><td>${bgF(v)}</td><td>${r.t !== null ? bgS(r.t - v) : ''}</td><td><b>${bgF(r.v)}</b></td><td>${d === null ? '' : Math.abs(d) < 0.5 ? (print ? '일치' : '<span style="color:#0a7a2a;font-weight:800">✓ 일치</span>') : (print ? `${bgF(Math.abs(d))} ${d < 0 ? '부족' : '초과'}` : `<span style="color:#b42318;font-weight:800">⚠ ${bgF(Math.abs(d))} ${d < 0 ? '부족' : '초과'}</span>`)}</td></tr>`); }));
+  const t = `<table class="${print ? '' : 'bgt'}" ${print ? '' : 'style="min-width:820px"'}><tr><th>구분</th><th>${L.y} 목표</th><th>${L.prev}</th><th>목표 증가율</th><th>${L.nov}</th><th>목표까지 (목표−잔액)</th><th>${L.y} 예산 입력</th><th>목표 대비</th></tr>${rows.join('')}</table>`;
+  return print ? t : `<div class="bgsec"><h3>🎯 ${L.y} 목표 대비 <small>(백만원 · 수신 = 예수금, 여신 = 상호금융대출 · 목표는 현황판과 같은 값)</small></h3><div class="bgsc">${t}</div></div>`;
 }
 function bgSplit(g3, g2, f){   // 내부보고 표의 본점/지점 나눠 보기 (수신·대출만)
   const b = bgCalc('plan'), map = { 요구불: 'dd', 저축성: 'sv', 상호대출: 'ln' };
@@ -428,6 +460,10 @@ function bgSetHtml(){
       <label>차액 조정 과목<select data-s="balanceItem">${inItems.map(it => `<option value="${esc(it.key)}" ${it.key === s.balanceItem ? 'selected' : ''}>${esc((it.sub ? it.sub + ' ' : '') + it.lab)}</option>`).join('')}</select></label>
       <label>제안값 반올림 단위(백만원)<select data-s="round">${[1, 10, 50, 100, 500].map(u => `<option ${Number(s.round) === u ? 'selected' : ''}>${u}</option>`).join('')}</select></label>
     </div>
+    <h4 style="margin:16px 0 6px">🎯 ${L.y}년 수신·여신 목표 <small class="muted" style="font-weight:500">(억원 · 현황판 목표와 같은 값 — 여기서 바꾸면 현황판도 같이 바뀌어요)</small></h4>
+    <div class="bgform">${[['dep_hq_t', '수신 · 본점'], ['dep_br_t', '수신 · 지점'], ['loan_hq_t', '여신 · 본점'], ['loan_br_t', '여신 · 지점']].map(([k, n]) => { const v = (bgPerfY[bgYear] || {})[k]; return `<label>${n} (억원)<input data-tg="${k}" inputmode="decimal" value="${v === null || v === undefined ? '' : Number(v) / 100}" placeholder="예: 1100" /></label>`; }).join('')}</div>
+    <div class="bghint">수신 목표 = 예수금(요구불+저축성) 합계, 여신 목표 = 상호금융대출 합계 (정책자금대출 제외) — 예산검토서식의 수신예산(A)·여신예산(E)와 같은 기준이에요.</div>
+    <div class="dbline" style="margin-top:8px"><button class="btn" data-a="tgsave">🎯 목표 저장</button></div>
     <h4 style="margin:16px 0 6px">분담금 · 내부이자 요율</h4><div class="bgform">${BG_RATES.map(([k, lab, base]) => rate(k, lab, base)).join('')}</div>
     <h4 style="margin:16px 0 6px">제안값 증가율 <small class="muted" style="font-weight:500">(${L.novShort} 잔액 기준 그룹별 목표 증가율 — 담당자 화면 ‘제안값’에 사용)</small></h4><div class="bgform">${gr}</div>
     <div class="dbline" style="margin-top:14px"><button class="btn primary" data-a="setsave">설정 저장</button><span class="muted" style="font-size:12.5px">저장하면 모든 담당자 화면에 바로 반영돼요</span></div></div>
@@ -460,6 +496,9 @@ function bgRefresh(){
     trio(`bal.${sc}`, (c) => (sc === 'hq' ? c.hqSrc - c.hqUse : c.brSrc - c.brUse)); });
   trio('dep.hq', (c) => c.depHq); trio('dep.br', (c) => c.depBr); trio('ib', (c) => c.ib);
   set('rsv.plan', `<b>${bgF(C.plan.res)}</b>`);
+  ['dep', 'loan'].forEach(k => ['hq', 'br'].forEach(sc => { if (!el.querySelector(`[data-o="tg.${k}.${sc}.v"]`)) return; const r = bgTgtRow(k, sc, C.plan); if (r.t === null) return; const d = r.v - r.t;
+    set(`tg.${k}.${sc}.v`, bgF(r.v)); set(`tg.${k}.${sc}.d`, Math.abs(d) < 0.5 ? '✓ 목표와 일치' : `${bgF(Math.abs(d))} ${d < 0 ? '부족' : '초과'}`, Math.abs(d) < 0.5 ? 'ok' : 'bad');
+    el.querySelectorAll(`[data-o="tg.${k}.${sc}.bar"]`).forEach(x => { x.style.width = `${Math.min(100, r.t ? (r.v / r.t) * 100 : 0)}%`; x.style.background = Math.abs(d) < 0.5 ? '#1f845a' : d > 0 ? '#c9372c' : '#257de0'; }); }));
   bgItems().forEach(it => {
     if (!el.querySelector(`[data-o="r.${it.key}.d"]`)) return;
     const p = bgCell(it, 'prev', C.prev), n = bgCell(it, 'nov', C.nov), q = bgCell(it, 'plan', C.plan), pr = bgProp(it);
@@ -478,16 +517,16 @@ function bgRefresh(){
     const list = ck.list.filter(x => !scopeOnly || !x.sc || x.sc === bgTab);
     const bad = list.filter(x => x.lv === 'bad').length;
     box.style.borderLeft = `6px solid ${bad ? '#d93b2b' : list.some(x => x.lv === 'warn') ? '#f2a600' : '#1f845a'}`;
-    box.innerHTML = list.map(x => `<div class="it ${x.lv}"><i>${ic[x.lv]}</i><span>${esc(x.t)}${x.fix === 'balance' && bgCanEdit('hq') ? ` <button class="btn small" data-a="balance" style="margin-left:6px">⚖ ${esc(bgItemName(bgSet().balanceItem))}에 반영</button>` : ''}</span></div>`).join('');
+    box.innerHTML = list.map(x => `<div class="it ${x.lv}"><i>${ic[x.lv]}</i><span>${esc(x.t)}${x.fix === 'balance' && bgCanEdit('hq') ? ` <button class="btn small" data-a="balance" style="margin-left:6px">⚖ ${esc(bgItemName(bgSet().balanceItem))}에 반영</button>` : ''}${x.fix === 'alloc' && bgCanEdit(x.sc) ? ` <button class="btn small" data-a="alloc" data-sc="${x.sc}" data-kind="${x.kind}" style="margin-left:6px">🎯 목표에 맞춰 배분</button>` : ''}</span></div>`).join('');
   }
 }
 
 // ---------- 차트 (SVG) ----------
 function bgNice(max){ if (max <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(max))), m = max / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p; }
 const bgTipAttr = (s) => `data-tip="${esc(s)}"`;
-function bgGroupedBars(cats, series, W = 640, H = 260){
+function bgGroupedBars(cats, series, W = 640, H = 260, marks){
   const padL = 52, padB = 34, padT = 18, padR = 8, iw = W - padL - padR, ih = H - padT - padB;
-  const max = bgNice(Math.max(1, ...cats.flatMap(c => series.map(s => c.v[s.k] || 0)))), y = (v) => padT + ih - (v / max) * ih;
+  const max = bgNice(Math.max(1, ...cats.flatMap(c => series.map(s => c.v[s.k] || 0)), ...(marks || []).map(m => m || 0))), y = (v) => padT + ih - (v / max) * ih;
   const gw = iw / cats.length, bw = Math.min(22, (gw - 12) / series.length - 2);
   let g = '';
   for (let i = 0; i <= 4; i++){ const v = (max / 4) * i, yy = y(v); g += `<line x1="${padL}" x2="${W - padR}" y1="${yy}" y2="${yy}" stroke="#e6e8ee" stroke-width="1"/><text x="${padL - 6}" y="${yy + 4}" text-anchor="end" font-size="11" fill="#6b7385">${bgF(v)}</text>`; }
@@ -495,7 +534,10 @@ function bgGroupedBars(cats, series, W = 640, H = 260){
     const x0 = padL + gw * i + (gw - (bw + 2) * series.length) / 2;
     series.forEach((s, j) => { const v = c.v[s.k] || 0, x = x0 + j * (bw + 2), yy = y(Math.max(0, v)), h = Math.max(0, padT + ih - yy);
       g += `<path d="M${x},${padT + ih}V${yy + Math.min(4, h)}q0,-4 4,-4h${bw - 8}q4,0 4,4V${padT + ih}Z" fill="${s.c}" ${bgTipAttr(`${c.lab} · ${s.n}\n${bgF(v)} 백만원`)}/>`;
-      if (s.label && v) g += `<text x="${x + bw / 2}" y="${yy - 4}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#16181d">${bgF(v)}</text>`; });
+      const ly = marks && marks[i] !== null && marks[i] !== undefined && Math.abs(yy - y(marks[i])) < 14 ? Math.min(yy, y(marks[i])) - 6 : yy - 4;   // 목표선과 겹치면 숫자를 선 위로
+      if (s.label && v) g += `<text x="${x + bw / 2}" y="${ly}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#16181d">${bgF(v)}</text>`; });
+    if (marks && marks[i] !== null && marks[i] !== undefined){ const ym = y(marks[i]), x1 = x0 - 6, x2 = x0 + (bw + 2) * series.length + 4;
+      g += `<line x1="${x1}" x2="${x2}" y1="${ym}" y2="${ym}" stroke="#16181d" stroke-width="2" stroke-dasharray="5 3" ${bgTipAttr(`${c.lab} · 목표\n${bgF(marks[i])} 백만원`)}/><text x="${x2 + 3}" y="${ym + 4}" font-size="11" font-weight="800" fill="#16181d">목표 ${bgF(marks[i])}</text>`; }
     g += `<text x="${padL + gw * i + gw / 2}" y="${H - padB + 16}" text-anchor="middle" font-size="12" fill="#44546f" font-weight="700">${esc(c.lab)}</text>`;
   });
   g += `<line x1="${padL}" x2="${W - padR}" y1="${padT + ih}" y2="${padT + ih}" stroke="#9aa3b2"/>`;
@@ -515,13 +557,18 @@ function bgStackBars(rows, cats, W = 520, H = 150){   // rows: [{lab, vals:[..]}
   });
   return `<svg viewBox="0 0 ${W} ${padT + rows.length * (bh + gap)}" role="img" aria-label="구성 누적 막대">${g}</svg>`;
 }
-function bgDiverge(items, W = 560){
-  const rowH = 26, padL = 82, padR = 70, H = items.length * rowH + 10, iw = W - padL - padR, max = Math.max(1, ...items.map(x => Math.abs(x.v))), mid = padL + iw / 2;
+function bgDiverge(items, W = 560){   // 증감 막대: 이름 칸 · 음수 숫자 칸 · 0축 · 양수 숫자 칸을 따로 잡아 겹치지 않게
+  const rowH = 26, padL = 86, room = 66, H = items.length * rowH + 10, vals = items.filter(x => x.v !== null);
+  if (!vals.length) return `<div class="muted" style="font-size:13px;padding:28px 0;text-align:center">새해 예산을 입력하면 과목군별 증감이 여기에 나와요.</div>`;
+  const neg = Math.max(0, ...vals.map(x => -x.v)), pos = Math.max(0, ...vals.map(x => x.v)), lr = neg ? room : 0, rr = pos ? room : 0;
+  const k = (W - padL - lr - rr - 6) / Math.max(1, neg + pos), mid = padL + lr + neg * k;
   let g = `<line x1="${mid}" x2="${mid}" y1="0" y2="${H}" stroke="#9aa3b2"/>`;
-  items.forEach((it, i) => { const yy = 5 + i * rowH, w = (Math.abs(it.v) / max) * (iw / 2), pos = it.v >= 0, x = pos ? mid : mid - w;
-    g += `<text x="${padL - 8}" y="${yy + 15}" text-anchor="end" font-size="12" font-weight="700" fill="#44546f">${esc(it.lab)}</text>`;
-    if (w > 0) g += `<rect x="${x}" y="${yy + 3}" width="${Math.max(1, w)}" height="${rowH - 8}" rx="4" fill="${pos ? '#257de0' : '#f47230'}" ${bgTipAttr(`${it.lab}\n${bgS(it.v)} 백만원${it.p !== null ? ` (${it.p})` : ''}`)}/>`;
-    g += `<text x="${pos ? mid + w + 4 : mid - w - 4}" y="${yy + 15}" text-anchor="${pos ? 'start' : 'end'}" font-size="11.5" font-weight="800" fill="#16181d">${bgS(it.v)}</text>`; });
+  items.forEach((it, i) => { const yy = 5 + i * rowH;
+    g += `<text x="${padL - 10}" y="${yy + 15}" text-anchor="end" font-size="12" font-weight="700" fill="#44546f">${esc(it.lab)}</text>`;
+    if (it.v === null){ g += `<text x="${mid + 6}" y="${yy + 15}" font-size="11.5" fill="#8590a2">미입력</text>`; return; }
+    const w = Math.abs(it.v) * k, p = it.v >= 0, x = p ? mid : mid - w;
+    if (w > 0) g += `<rect x="${x}" y="${yy + 3}" width="${Math.max(1, w)}" height="${rowH - 8}" rx="4" fill="${p ? '#257de0' : '#f47230'}" ${bgTipAttr(`${it.lab}\n${bgS(it.v)} 백만원${it.p !== null ? ` (${it.p})` : ''}`)}/>`;
+    g += `<text x="${p ? mid + w + 5 : mid - w - 5}" y="${yy + 15}" text-anchor="${p ? 'start' : 'end'}" font-size="11.5" font-weight="800" fill="#16181d">${bgS(it.v)}</text>`; });
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="증감 막대">${g}</svg>`;
 }
 function bgChartsData(){
@@ -529,10 +576,12 @@ function bgChartsData(){
   const groups = BG_GROUPS.map(G => ({ lab: G.short, v: { prev: bgG(a, G.g), nov: bgG(n, G.g), plan: bgG(b, G.g) } }));
   const series = [{ k: 'prev', n: L.prev, c: BG_SERIES.prev }, { k: 'nov', n: L.nov, c: BG_SERIES.nov }, { k: 'plan', n: `${L.y} 예산`, c: BG_SERIES.plan, label: true }];
   const comp = (c, gs) => gs.map(g => bgG(c, g));
-  const delta = BG_GROUPS.map(G => { const p = bgG(a, G.g), q = bgG(b, G.g); return { lab: G.short, v: q - p, p: p ? `${(((q - p) / p) * 100).toFixed(1)}%` : null }; });
+  const auto = bgSet().reserveAuto, has = (g) => bgItems().some(it => it.g === g && !(auto && it.tags.includes('reserve')) && bgV(it.key, 'plan') !== null);   // 새해 예산을 하나도 안 넣은 과목군은 '미입력'
+  const delta = BG_GROUPS.map(G => { const p = bgG(a, G.g), q = bgG(b, G.g); return has(G.g) ? { lab: G.short, v: q - p, p: p ? `${(((q - p) / p) * 100).toFixed(1)}%` : null } : { lab: G.short, v: null, p: null }; });
   const branch = [{ lab: '본점 수신', v: { prev: a.depHq, nov: n.depHq, plan: b.depHq } }, { lab: '지점 수신', v: { prev: a.depBr, nov: n.depBr, plan: b.depBr } },
-    { lab: '본점 여신', v: { prev: a.S.hq.ln + a.S.hq.pl, nov: n.S.hq.ln + n.S.hq.pl, plan: b.S.hq.ln + b.S.hq.pl } }, { lab: '지점 여신', v: { prev: a.S.br.ln, nov: n.S.br.ln, plan: b.S.br.ln } }];
-  return { groups, series, delta, branch, L,
+    { lab: '본점 여신', v: { prev: a.S.hq.ln, nov: n.S.hq.ln, plan: b.S.hq.ln } }, { lab: '지점 여신', v: { prev: a.S.br.ln, nov: n.S.br.ln, plan: b.S.br.ln } }];   // 여신 = 상호금융대출 (목표와 같은 기준)
+  const tg = bgTargets(), marks = [tg.dep.hq, tg.dep.br, tg.loan.hq, tg.loan.br];
+  return { groups, series, delta, branch, marks, L,
     srcRows: [{ lab: `${L.prevY} 조달`, vals: comp(a, ['dd', 'sv', 'xf', 'bw']) }, { lab: `${L.y} 조달`, vals: comp(b, ['dd', 'sv', 'xf', 'bw']) }],
     useRows: [{ lab: `${L.prevY} 운용`, vals: comp(a, ['ln', 'pl', 'in', 'ex']) }, { lab: `${L.y} 운용`, vals: comp(b, ['ln', 'pl', 'in', 'ex']) }] };
 }
@@ -542,7 +591,7 @@ function bgDrawCharts(){
   put('bgCh2a', bgStackBars(d.srcRows, ['요구불', '저축성', '자금수수', '차입금']));
   put('bgCh2b', bgStackBars(d.useRows, ['상호대출', '정책대출', '대내예치', '대외예치']));
   put('bgCh3', bgDiverge(d.delta));
-  put('bgCh4', bgGroupedBars(d.branch, d.series, 1100, 240));
+  put('bgCh4', bgGroupedBars(d.branch, d.series, 1100, 260, d.marks));
 }
 
 // ---------- 저장 ----------
@@ -632,6 +681,18 @@ function bgWire(el){
       if (!confirm(`${BG_SC[sc]} ${rows.length}개 과목의 빈 ${bgYear} 예산 칸에 제안값을 넣을까요?\n(이미 입력된 칸은 바꾸지 않아요)`)) return;
       if (await bgSaveMany(rows)){ toast(`💡 ${rows.length}칸을 채웠어요`); bgRerender(); } return;
     }
+    if (a === 'alloc'){
+      const sc = b.dataset.sc, kind = b.dataset.kind, r = bgTgtRow(kind, sc), s = bgSet(), u = Number(s.round) || 0, L = bgLabels();
+      if (!bgCanEdit(sc)) return; if (r.t === null) return alert('목표가 없어요. ⚙ 설정에서 먼저 입력하세요.');
+      const its = bgItems().filter(it => it.sc === sc && (kind === 'dep' ? (it.g === 'dd' || it.g === 'sv') : it.g === 'ln'));
+      const w = its.map(it => Math.max(0, bgV(it.key, 'nov') ?? bgV(it.key, 'prev') ?? 0)), W = w.reduce((x, y) => x + y, 0);
+      if (!W) return alert(`${L.novShort} 잔액이나 ${L.prev}가 있어야 비중대로 나눌 수 있어요.`);
+      const vals = w.map(x => (x ? bgRound(r.t * x / W, u) : 0)); let top = w.indexOf(Math.max(...w)); vals[top] = Math.round((vals[top] + r.t - vals.reduce((x, y) => x + y, 0)) * 100) / 100;   // 반올림 차이는 가장 큰 과목에
+      const rows = its.map((it, i) => ({ key: it.key, col: 'plan', val: vals[i] })).filter((x, i) => w[i] || bgV(x.key, 'plan') !== null);
+      const name = kind === 'dep' ? '수신(예수금)' : '여신(상호금융대출)';
+      if (!confirm(`${BG_SC[sc]} ${name} 목표 ${bgF(r.t)}을(를) ${L.novShort} 잔액(없으면 ${L.prev}) 비중대로 과목별 ${L.y} 예산에 나눠 넣을까요?\n(${rows.length}개 과목 · ${u || 1} 단위 반올림 · 이미 입력한 값은 덮어써요)\n\n${rows.slice(0, 8).map(x => `• ${bgItemName(x.key)}: ${bgV(x.key, 'plan') === null ? '빈칸' : bgF(bgV(x.key, 'plan'))} → ${bgF(x.val)}`).join('\n')}${rows.length > 8 ? '\n…' : ''}`)) return;
+      if (await bgSaveMany(rows)){ toast(`🎯 ${name} 목표를 ${rows.length}개 과목에 나눴어요`); bgRerender(); } return;
+    }
     if (a === 'balance'){
       const s = bgSet(), it = bgItems().find(x => x.key === s.balanceItem); if (!it || !bgCanEdit(it.sc)) return alert('조정 과목을 고칠 권한이 없어요.');
       const c = bgCalc('plan'); if (Math.abs(c.diff) < 0.5) return toast('이미 조달 = 운용이에요');
@@ -660,6 +721,13 @@ function bgWire(el){
         if (await bgSaveYear({ settings: Object.assign({}, bgCur().settings, out) })){ toast('💾 설정을 저장했어요'); bgSetDraft = null; await loadBudget(); }
       } catch (x){ alert(x.message); }
       return;
+    }
+    if (a === 'tgsave'){
+      const row = { year: bgYear, updated_by: me, updated_at: new Date().toISOString() };
+      for (const x of el.querySelectorAll('input[data-tg]')){ const t = x.value.replace(/[,\s]/g, ''); if (t === ''){ row[x.dataset.tg] = null; continue; } const v = Number(t); if (!isFinite(v) || v < 0) return alert('목표 금액(억원)을 확인해주세요.'); row[x.dataset.tg] = Math.round(v * 100); }
+      if (!confirm(`${bgYear}년 목표를 저장할까요? (현황판 목표도 같이 바뀌어요)\n수신 본점 ${bgEok(row.dep_hq_t)} · 지점 ${bgEok(row.dep_br_t)}\n여신 본점 ${bgEok(row.loan_hq_t)} · 지점 ${bgEok(row.loan_br_t)}`)) return;
+      const { error } = await sb.from('perf_year').upsert(row, { onConflict: 'year' }); if (error) return alert('저장하지 못했어요: ' + error.message);
+      toast('🎯 목표를 저장했어요'); if (typeof loadPerf === 'function') loadPerf(); await loadBudget(); return;
     }
     if (a === 'exadd'){
       const sc = $('bgExSc').value, g = $('bgExG').value, lab = $('bgExLab').value.trim(), sub = $('bgExSub').value.trim();
@@ -769,6 +837,8 @@ async function bgExport(){
     ...[['예금자보호 출연금(본점)', (c) => c.contrib.depins.hq], ['예금자보호 출연금(지점)', (c) => c.contrib.depins.br], ['농신보 출연금(본점)', (c) => c.contrib.agri.hq], ['농신보 출연금(지점)', (c) => c.contrib.agri.br],
       ['서민금융진흥원 출연금(본점)', (c) => c.contrib.kinfa.hq], ['서민금융진흥원 출연금(지점)', (c) => c.contrib.kinfa.br], ['출연금 합계', (c) => c.contrib.total], ['본지점 이자', (c) => c.contrib.ib], ['자금수수 이자', (c) => c.contrib.xf]]
       .map(([k, f]) => [k, f(a), f(b), f(a) === null || f(b) === null ? null : f(b) - f(a)]),
+    [], [`${L.y} 목표 대비`, '목표', `${L.y} 예산`, '차이'],
+    ...[['dep', '수신'], ['loan', '여신']].flatMap(([k, nm]) => ['hq', 'br', 'all'].map(sc => { const r = bgTgtRow(k, sc, b); return [`${nm} ${sc === 'all' ? '합계' : BG_SC[sc]}`, r.t, r.v, r.t === null ? null : r.v - r.t]; })),
     [], ['상환준비예치금', b.res, `예수금 × ${bgSet().reservePct}% = ${bgF(b.resReq, 1)}`]];
   const ws = XLSX.utils.aoa_to_sheet(sum); ws['!cols'] = [{ wch: 26 }, ...Array(9).fill({ wch: 14 })];
   XLSX.utils.book_append_sheet(wb, ws, '총괄');
@@ -813,12 +883,13 @@ function bgPrint(){
   const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>예산편성 기초자료</title>${link}<style>${css}</style></head><body>
   <div class="page"><table class="sign"><tr><th>담당</th><th>과장</th><th>상무</th><th>전무</th><th>조합장</th></tr><tr><td></td><td></td><td></td><td></td><td></td></tr></table>${head('예 산 편 성 기 초 자 료')}
     <h2>점검 결과</h2><div class="ck">${ck.map(x => `${x.lv === 'ok' ? '✓' : x.lv === 'bad' ? '✗' : '!'} ${esc(x.t)}`).join('<br>') || '-'}</div>
+    ${bgHasTarget() ? `<h2>${L.y} 목표 대비 <small>(수신 = 예수금, 여신 = 상호금융대출)</small></h2>${bgTgtTable(true)}` : ''}
     <h2>예산검토서식 <small>(${L.y} 예산)</small></h2><table><tr><th rowspan="2">구분</th><th colspan="4">자금조달</th><th colspan="4">자금운용</th><th rowspan="2">검토</th></tr><tr><th>수신예산(A)</th><th>자금수수(B)</th><th>본지점자금(C)</th><th>조달자금계(D)</th><th>여신예산(E)</th><th>본지점자금(F)</th><th>여유자금운용(G)</th><th>운용자금계(H)</th></tr>${rv('본점', R.hq)}${rv('지점', R.br)}<tr class="tot">${rv('합계', T).slice(4)}</table>
     <div style="font-size:10px;margin-top:3px">정책자금 차입 ${bgF(b.policy.bw)} / 정책자금대출 ${bgF(b.policy.pl)} · 상환준비예치금 ${bgF(b.res)} (예수금 ${bgF(b.dep)} × ${s.reservePct}%)</div>
     <div class="two"><div><h2>내부보고용 요약</h2>${repT}</div><div><h2>분담금 · 내부이자</h2>${conT}</div></div></div>
   <div class="page">${head('예산편성 그래프')}<div class="two"><div><h2>과목군별 비교</h2>${leg3}${bgGroupedBars(d.groups, d.series, 720, 270)}</div><div><h2>${L.prevY} 대비 증감</h2>${bgDiverge(d.delta)}</div></div>
     <div class="two"><div><h2>조달 구성</h2><div class="leg">${['요구불', '저축성', '자금수수', '차입금'].map((k, i) => `<i style="background:${BG_CAT[i]}"></i>${k}`).join('')}</div>${bgStackBars(d.srcRows, ['요구불', '저축성', '자금수수', '차입금'])}</div><div><h2>운용 구성</h2><div class="leg">${['상호대출', '정책대출', '대내예치', '대외예치'].map((k, i) => `<i style="background:${BG_CAT[i]}"></i>${k}`).join('')}</div>${bgStackBars(d.useRows, ['상호대출', '정책대출', '대내예치', '대외예치'])}</div></div>
-    <h2>본점 · 지점 수신 / 여신</h2>${leg3}<div style="max-width:70%">${bgGroupedBars(d.branch, d.series, 720, 220)}</div></div>
+    <h2>본점 · 지점 수신 / 여신 <small>(점선 = 목표)</small></h2>${leg3}<div style="max-width:78%">${bgGroupedBars(d.branch, d.series, 820, 230, d.marks)}</div></div>
   <div class="page">${head('본점 과목별 내역')}${detail('hq')}</div>
   <div class="page">${head('지점 과목별 내역')}${detail('br')}</div>
   </body></html>`;
