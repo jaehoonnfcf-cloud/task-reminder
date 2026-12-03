@@ -1042,3 +1042,70 @@ alter publication supabase_realtime add table public.link_cats, public.links;
 
 -- 바로가기 아이콘 주소(선택): 비우면 화면에서 사이트 파비콘을 자동으로 불러오고(내부 IP 제외), 못 불러오면 글자 아이콘
 alter table public.links add column if not exists icon text not null default '' check (icon = '' or (icon ~* '^https?://' and char_length(icon) <= 2000));
+
+-- ===== 사후관리 > 예산편성 기초자료 (budget.js) =====
+-- 본점·지점 담당자가 같은 화면에서 각자 과목의 [전년 예산 · 11월말 잔액 · 새해 예산]을 입력하고, 총괄(합산)에서 조달=운용·상환준비금·본지점자금·분담금을 자동 계산.
+-- 권한: perm_budget_hq(본점 입력) / perm_budget_br(지점 입력) / 관리자(전체 + 설정·확정). 조회 = 관리자·예산 담당자·사후관리 권한자.
+-- 금액 단위 백만원. 실제 금액은 저장소(공개)에 넣지 않고 DB에만 둔다 (엑셀 불러오기로 입력).
+alter table public.team_members add column if not exists perm_budget_hq boolean not null default false;
+alter table public.team_members add column if not exists perm_budget_br boolean not null default false;
+grant update (perm_budget_hq, perm_budget_br) on public.team_members to authenticated;
+create or replace function public.can_view_budget() returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.team_members where email = auth.email() and (is_admin or perm_debt or perm_budget_hq or perm_budget_br))
+$$;
+create or replace function public.has_budget(p_scope text) returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.team_members where email = auth.email() and (is_admin or (p_scope = '본점' and perm_budget_hq) or (p_scope = '지점' and perm_budget_br)))
+$$;
+revoke execute on function public.can_view_budget() from public, anon;
+revoke execute on function public.has_budget(text) from public, anon;
+grant execute on function public.can_view_budget() to authenticated;
+grant execute on function public.has_budget(text) to authenticated;
+
+-- 편성 연도(예: 2027) 한 건: settings = 요율·조정항목·제안 증가율·추가 항목 등, locked = 관리자 확정(잠금)
+create table if not exists public.budget_years (
+  year int primary key check (year between 2000 and 2100),
+  settings jsonb not null default '{}'::jsonb,
+  locked boolean not null default false,
+  updated_by text, updated_at timestamptz not null default now()
+);
+-- 과목별 값: col = prev(전년 예산) | nov(전년 11월말 잔액) | plan(새해 예산). 항목 키 앞머리로 본점(hq.)/지점(br.) 구분을 강제
+create table if not exists public.budget_vals (
+  year int not null references public.budget_years(year) on delete cascade,
+  item text not null check (char_length(item) between 3 and 60),
+  scope text not null check (scope in ('본점','지점')),
+  col text not null check (col in ('prev','nov','plan')),
+  val numeric(16,2),
+  updated_by text not null default auth.email(),
+  updated_at timestamptz not null default now(),
+  primary key (year, item, col),
+  check ((item like 'hq.%' and scope = '본점') or (item like 'br.%' and scope = '지점'))
+);
+-- 본점/지점 입력완료 표시
+create table if not exists public.budget_submit (
+  year int not null references public.budget_years(year) on delete cascade,
+  scope text not null check (scope in ('본점','지점')),
+  submitted_by text not null default auth.email(),
+  submitted_at timestamptz not null default now(),
+  primary key (year, scope)
+);
+create or replace function public.budget_open(p_year int) returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((select not locked from public.budget_years where year = p_year), false) or public.is_admin()
+$$;
+revoke execute on function public.budget_open(int) from public, anon;
+grant execute on function public.budget_open(int) to authenticated;
+alter table public.budget_years enable row level security;
+alter table public.budget_vals enable row level security;
+alter table public.budget_submit enable row level security;
+create policy by_sel on public.budget_years for select to authenticated using (can_view_budget());
+create policy by_ins on public.budget_years for insert to authenticated with check (is_admin());
+create policy by_upd on public.budget_years for update to authenticated using (is_admin()) with check (is_admin());
+create policy by_del on public.budget_years for delete to authenticated using (is_admin());
+create policy bv_sel on public.budget_vals for select to authenticated using (can_view_budget());
+create policy bv_ins on public.budget_vals for insert to authenticated with check (has_budget(scope) and budget_open(year));
+create policy bv_upd on public.budget_vals for update to authenticated using (has_budget(scope) and budget_open(year)) with check (has_budget(scope) and budget_open(year));
+create policy bv_del on public.budget_vals for delete to authenticated using (has_budget(scope) and budget_open(year));
+create policy bs_sel on public.budget_submit for select to authenticated using (can_view_budget());
+create policy bs_ins on public.budget_submit for insert to authenticated with check (has_budget(scope) and budget_open(year));
+create policy bs_del on public.budget_submit for delete to authenticated using (has_budget(scope) and budget_open(year));
+grant select, insert, update, delete on public.budget_years, public.budget_vals, public.budget_submit to authenticated;
+alter publication supabase_realtime add table public.budget_years, public.budget_vals, public.budget_submit;
