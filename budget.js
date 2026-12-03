@@ -108,10 +108,18 @@ function bgTgtRow(kind, sc, c){ const t = bgTargets()[kind], tv = sc === 'all' ?
   const val = (cc) => (kind === 'dep' ? (sc === 'hq' ? cc.depHq : sc === 'br' ? cc.depBr : cc.dep) : (sc === 'all' ? cc.S.hq.ln + cc.S.br.ln : cc.S[sc].ln));
   return { t: tv, v: val(c || bgCalc('plan')), val }; }
 const bgV = (key, col) => { const r = bgVals.get(`${key}|${col}`); return r ? bgN(r.val) : null; };
+// 내부금리(본지점자금 · 자금수수 요구불/저축성): 💹 손익구조에서 입력한 값(hq.ib / hq.xf.dd / hq.xf.sv 의 rate·prate) → 없으면 ⚙ 설정 요율
+// 본지점자금 금리는 hq.ib 한 칸만 두어 본점 비용 = 지점 수익이 항상 같은 금리
+const BG_INT = { ib: 'hq.ib', xfdd: 'hq.xf.dd', xfsv: 'hq.xf.sv' };
+function bgRatesEff(col = 'plan', y){
+  const s = bgSet(y), rc = col === 'prev' ? 'prate' : 'rate', out = Object.assign({}, s.rates);
+  Object.entries(BG_INT).forEach(([k, key]) => { const v = bgV(key, rc) ?? (rc === 'prate' ? bgV(key, 'rate') : null); if (v !== null) out[k] = v; });
+  return out;
+}
 
 // ---------- 계산 (화면·총괄·인쇄·엑셀 공통) ----------
 function bgCalc(col){
-  const s = bgSet(), items = bgItems(), r = s.rates, S = { hq: {}, br: {} }, agri = { hq: 0, br: 0 }, xf = { dd: 0, sv: 0 };
+  const s = bgSet(), items = bgItems(), r = bgRatesEff(col), S = { hq: {}, br: {} }, agri = { hq: 0, br: 0 }, xf = { dd: 0, sv: 0 };
   BG_GROUPS.forEach(G => { S.hq[G.g] = 0; S.br[G.g] = 0; });
   const autoRes = col === 'plan' && s.reserveAuto;
   items.forEach(it => {
@@ -177,7 +185,7 @@ function bgChecks(){
     const low = items.filter(it => it.sc === sc && (it.side === 'src' && (it.g === 'dd' || it.g === 'sv')) && bgV(it.key, 'plan') !== null && bgV(it.key, 'nov') !== null && bgV(it.key, 'plan') < bgV(it.key, 'nov'));
     if (low.length) out.push({ lv: 'info', t: `${BG_SC[sc]}: ${L.y} 수신 예산이 ${L.novShort} 잔액보다 낮은 과목 ${low.length}개 (${low.slice(0, 3).map(it => it.lab).join(', ')}${low.length > 3 ? ' 외' : ''}) — 감소 계획이 맞는지 확인`, sc });
   });
-  const rs = s.rates; if (rs.ib === null || rs.ib === '') out.push({ lv: 'info', t: '본지점자금 금리가 설정에 없어요 (본지점 이자 계산 안 됨)' });
+  const rs = bgRatesEff(); if (rs.ib === null || rs.ib === '') out.push({ lv: 'info', t: '본지점자금 금리가 없어요 — 💹 손익구조 본점 화면에서 넣어주세요 (본지점 이자 계산 안 됨)' });
   return { list: out, c };
 }
 
@@ -292,7 +300,7 @@ function renderBudget(){
   el.innerHTML = `<div class="bgbar"><select id="bgYearSel" title="편성연도">${bgYears.map(y => `<option value="${y.year}" ${y.year === bgYear ? 'selected' : ''}>${y.year}년 예산편성</option>`).join('')}</select>
       <span class="bgtabs">${[['sum', '📊 총괄(합산)'], ['hq', '🏢 본점 입력'], ['br', '🏬 지점 입력'], ['pnl', '💹 손익구조'], ...(adm ? [['set', '⚙ 설정']] : [])].map(([k, n]) => `<button data-tab="${k}" class="${bgTab === k ? 'on' : ''}">${n}</button>`).join('')}</span>
       <span style="flex:1"></span>${stChip('hq')}${stChip('br')}${cur.locked ? '<span class="bgst lock">🔒 확정(잠금)</span>' : ''}
-      <button class="btn small" data-a="print">🖨 보고서</button><button class="btn small" data-a="xlsx">📥 엑셀</button></div>
+      ${bgTab === 'set' ? '' : `<button class="btn small" data-a="print" title="지금 화면의 내용만 A4 가로로 인쇄">🖨 ${{ sum: '총괄', hq: '본점', br: '지점', pnl: '손익구조' }[bgTab] || '총괄'} 보고서</button>`}<button class="btn small" data-a="xlsx">📥 엑셀</button></div>
     <div class="bgchk sticky" id="bgChecks"></div>
     <div id="bgBody"></div>`;
   const body = $('bgBody');
@@ -352,7 +360,7 @@ const bgItemName = (key) => { const it = bgItems().find(x => x.key === key); ret
 
 // 분담금 (각 화면 아래)
 function bgContribHtml(sc){
-  const L = bgLabels(), s = bgSet(), r = s.rates, a = bgCalc('prev'), b = bgCalc('plan');
+  const L = bgLabels(), s = bgSet(), r = bgRatesEff(), a = bgCalc('prev'), b = bgCalc('plan');
   const pr = (k) => (r[k] === null || r[k] === '' || r[k] === undefined ? '<span class="mut">미설정</span>' : `${Number(r[k])}%`);
   const line = (lab, base, k, va, vb, note = '') => `<tr><td>${lab}${note ? `<div class="sb">${note}</div>` : ''}</td><td>${base}</td><td>${pr(k)}</td><td>${bgF(va, 2)}</td><td>${bgF(vb, 2)}</td><td class="${vb - va > 0 ? 'pos' : vb - va < 0 ? 'neg' : ''}">${va === null || vb === null ? '' : bgS(vb - va, 2)}</td></tr>`;
   const rows = [];
@@ -365,7 +373,7 @@ function bgContribHtml(sc){
   let extra = `<tr class="tot"><td>출연금 합계</td><td></td><td></td><td>${bgF(tot(a), 2)}</td><td>${bgF(tot(b), 2)}</td><td>${bgS(tot(b) - tot(a), 2)}</td></tr>`;
   if (sc !== 'br') extra += line('자금수수 이자 <span class="sb">(본점 비용)</span>', `요구불 ${bgF(b.xf.dd)} · 저축성 ${bgF(b.xf.sv)}`, 'xfsv', b.contrib.xfOk ? a.contrib.xf : null, b.contrib.xfOk ? b.contrib.xf : null, `요구불 × ${pr('xfdd')} + 저축성 × ${pr('xfsv')}`).replace(/<td>(<span class="mut">미설정<\/span>|[\d.]+%)<\/td>/, '<td></td>');
   extra += line(`본지점 이자 <span class="sb">(${sc === 'br' ? '지점 수익' : sc === 'hq' ? '본점 비용' : '지점 수익 = 본점 비용'})</span>`, `본지점자금 ${bgF(b.ib)}`, 'ib', a.contrib.ib, b.contrib.ib, '본지점자금 × 금리 (내부손익)');
-  return `<div class="bgsec"><h3>🧾 ${sc === 'all' ? '분담금 · 내부이자 (본점+지점)' : `${BG_SC[sc]} 분담금 · 내부이자`} <small>(백만원 · 입력한 예산으로 자동 계산 · 요율은 ⚙ 설정)</small></h3>
+  return `<div class="bgsec"><h3>🧾 ${sc === 'all' ? '분담금 · 내부이자 (본점+지점)' : `${BG_SC[sc]} 분담금 · 내부이자`} <small>(백만원 · 입력한 예산으로 자동 계산 · 출연금 요율은 ⚙ 설정 · 내부금리는 💹 손익구조)</small></h3>
     <div class="bgsc"><table class="bgt" style="min-width:720px"><tr><th>항목</th><th>${L.y} 기준금액</th><th>요율</th><th>${L.prev} 기준</th><th>${L.y} 예산 기준</th><th>증감</th></tr>${rows.join('')}${extra}</table></div>
     ${sc === 'all' ? `<div class="bghint">본점 출연금 ${bgF(b.contrib.hqTotal, 2)} · 지점 출연금 ${bgF(b.contrib.brTotal, 2)} — 예산은 평잔 목표로 보고 계산해요(엑셀과 같은 방식).</div>` : ''}</div>`;
 }
@@ -405,7 +413,7 @@ function bgSumHtml(){
   const ibx = `<div class="bgsec"><h3>🔁 내부손익 · 본지점자금 <small>(지점 조달 − 지점 운영 = 본점으로 넘어가는 자금)</small></h3><div class="bgsc"><table class="bgt" style="min-width:640px">
     <tr><th>구분</th><th>${L.prev}</th><th>${L.nov}</th><th>${L.y} 예산</th><th>증감</th></tr>
     ${[['지점 조달 (예수금)', (c) => c.brSrc], ['지점 운영 (대출 + 대외예치)', (c) => c.brUse - c.ib], ['본지점자금 (차액)', (c) => c.ib, 'drv']].map(([k, f, cls]) => `<tr class="${cls || ''}"><td>${k}</td><td>${bgF(f(a))}</td><td>${bgF(f(n))}</td><td><b>${bgF(f(b))}</b></td><td>${bgS(f(b) - f(a))}</td></tr>`).join('')}
-    <tr><td>본지점 이자 (금리 ${s.rates.ib === null || s.rates.ib === '' ? '미설정' : Number(s.rates.ib) + '%'})</td><td>${bgF(a.contrib.ib, 1)}</td><td></td><td><b>${bgF(b.contrib.ib, 1)}</b></td><td>${a.contrib.ib === null ? '' : bgS(b.contrib.ib - a.contrib.ib, 1)}</td></tr></table></div></div>`;
+    <tr><td>본지점 이자 (금리 ${bgRatesEff().ib === null || bgRatesEff().ib === '' ? '미설정' : Number(bgRatesEff().ib) + '%'})</td><td>${bgF(a.contrib.ib, 1)}</td><td></td><td><b>${bgF(b.contrib.ib, 1)}</b></td><td>${a.contrib.ib === null ? '' : bgS(b.contrib.ib - a.contrib.ib, 1)}</td></tr></table></div></div>`;
   const charts = `<div class="bgtwo"><div class="bgsec"><h3>과목군별 비교 <small>(${L.prev} · ${L.nov} · ${L.y} 예산)</small></h3>
       <div class="bgleg"><span><i style="background:${BG_SERIES.prev}"></i>${L.prev}</span><span><i style="background:${BG_SERIES.nov}"></i>${L.nov}</span><span><i style="background:${BG_SERIES.plan}"></i>${L.y} 예산</span></div><div class="bgchart" id="bgCh1"></div></div>
     <div class="bgsec"><h3>${L.prevY} 대비 증감 <small>(${L.y} 예산 − ${L.prev}, 과목군별)</small></h3><div class="bgleg"><span><i style="background:#257de0"></i>증가</span><span><i style="background:#f47230"></i>감소</span></div><div class="bgchart" id="bgCh3"></div></div></div>
@@ -469,7 +477,7 @@ function bgSetHtml(){
     <div class="bgform">${[['dep_hq_t', '수신 · 본점'], ['dep_br_t', '수신 · 지점'], ['loan_hq_t', '여신 · 본점'], ['loan_br_t', '여신 · 지점']].map(([k, n]) => { const v = (bgPerfY[bgYear] || {})[k]; return `<label>${n} (억원)<input data-tg="${k}" inputmode="decimal" value="${v === null || v === undefined ? '' : Number(v) / 100}" placeholder="예: 1100" /></label>`; }).join('')}</div>
     <div class="bghint">수신 목표 = 예수금(요구불+저축성) 합계, 여신 목표 = 상호금융대출 합계 (정책자금대출 제외) — 예산검토서식의 수신예산(A)·여신예산(E)와 같은 기준이에요.</div>
     <div class="dbline" style="margin-top:8px"><button class="btn" data-a="tgsave">🎯 목표 저장</button></div>
-    <h4 style="margin:16px 0 6px">분담금 · 내부이자 요율</h4><div class="bgform">${BG_RATES.map(([k, lab, base]) => rate(k, lab, base)).join('')}</div>
+    <h4 style="margin:16px 0 6px">분담금 요율 <small class="muted" style="font-weight:500">(본지점자금·자금수수 금리는 💹 손익구조 본점 화면에서 입력)</small></h4><div class="bgform">${BG_RATES.filter(([k]) => !(k in BG_INT)).map(([k, lab, base]) => rate(k, lab, base)).join('')}</div>
     <h4 style="margin:16px 0 6px">제안값 증가율 <small class="muted" style="font-weight:500">(${L.novShort} 잔액 기준 그룹별 목표 증가율 — 담당자 화면 ‘제안값’에 사용)</small></h4><div class="bgform">${gr}</div>
     <div class="dbline" style="margin-top:14px"><button class="btn primary" data-a="setsave">설정 저장</button><span class="muted" style="font-size:12.5px">저장하면 모든 담당자 화면에 바로 반영돼요</span></div></div>
   <div class="bgsec"><h3>➕ 과목 추가 <small>(새 상품 등 기본 과목에 없는 항목)</small></h3>
@@ -859,6 +867,8 @@ async function bgExport(){
 
 // ---------- 보고서 인쇄 ----------
 function bgPrint(){
+  // 지금 보고 있는 화면의 내용만 인쇄: 총괄 = 요약·내부보고·그래프·손익(합산), 본점/지점 = 과목별 내역, 손익구조 = 선택한 범위(합산/본점/지점)의 손익
+  const scr = ['hq', 'br', 'pnl'].includes(bgTab) ? bgTab : 'sum', scrName = { sum: '총괄', hq: '본점', br: '지점', pnl: '손익구조' }[scr];
   // A4 가로 고정 쪽: 쪽마다 297×210mm 상자(여백 포함)로 그리고, 내용이 길면 그 쪽 안에서만 축소 → 다음 쪽으로 넘쳐 모양이 틀어지지 않음
   const L = bgLabels(), a = bgCalc('prev'), n = bgCalc('nov'), b = bgCalc('plan'), s = bgSet(), items = bgItems(), ck = bgChecks().list.filter(x => x.lv !== 'info');
   const org = (typeof apSettings !== 'undefined' && apSettings['본점'] && apSettings['본점'].org_name) || '';
@@ -886,8 +896,8 @@ function bgPrint(){
     ${cRows.map(([k, r]) => `<tr><td class="l">${k}</td><td>${s.rates[r] ?? '-'}%</td><td>${bgF(a.contrib[r].hq, 2)}</td><td>${bgF(b.contrib[r].hq, 2)}</td><td>${bgF(a.contrib[r].br, 2)}</td><td>${bgF(b.contrib[r].br, 2)}</td><td><b>${bgF((b.contrib[r].hq || 0) + (b.contrib[r].br || 0), 2)}</b></td></tr>`).join('')}
     <tr class="tot"><td class="l">출연금 합계</td><td></td><td>${bgF(a.contrib.hqTotal, 2)}</td><td>${bgF(b.contrib.hqTotal, 2)}</td><td>${bgF(a.contrib.brTotal, 2)}</td><td>${bgF(b.contrib.brTotal, 2)}</td><td>${bgF(b.contrib.total, 2)}</td></tr></table>
     <table style="margin-top:3mm"><colgroup><col style="width:30%"><col style="width:18%"><col><col><col></colgroup><tr><th>내부이자</th><th>금리</th><th>${L.prevY} 기준</th><th>${L.y} 기준</th><th>증감</th></tr>
-    <tr><td class="l">본지점 이자 (지점 수익·본점 비용)</td><td>${s.rates.ib ?? '-'}%</td><td>${bgF(a.contrib.ib, 2)}</td><td><b>${bgF(b.contrib.ib, 2)}</b></td><td>${a.contrib.ib === null ? '' : bgS(b.contrib.ib - a.contrib.ib, 2)}</td></tr>
-    <tr><td class="l">자금수수 이자 (본점 비용)</td><td>${s.rates.xfdd ?? '-'}% / ${s.rates.xfsv ?? '-'}%</td><td>${bgF(a.contrib.xf, 2)}</td><td><b>${bgF(b.contrib.xf, 2)}</b></td><td>${bgS(b.contrib.xf - a.contrib.xf, 2)}</td></tr></table>`;
+    <tr><td class="l">본지점 이자 (지점 수익·본점 비용)</td><td>${bgRatesEff().ib ?? '-'}%</td><td>${bgF(a.contrib.ib, 2)}</td><td><b>${bgF(b.contrib.ib, 2)}</b></td><td>${a.contrib.ib === null ? '' : bgS(b.contrib.ib - a.contrib.ib, 2)}</td></tr>
+    <tr><td class="l">자금수수 이자 (본점 비용)</td><td>${bgRatesEff().xfdd ?? '-'}% / ${bgRatesEff().xfsv ?? '-'}%</td><td>${bgF(a.contrib.xf, 2)}</td><td><b>${bgF(b.contrib.xf, 2)}</b></td><td>${bgS(b.contrib.xf - a.contrib.xf, 2)}</td></tr></table>`;
   const ibT = `<table><colgroup><col style="width:40%"><col><col><col><col></colgroup><tr><th>본지점자금</th><th>${L.prev}</th><th>${L.novShort}</th><th>${L.y} 예산</th><th>증감</th></tr>
     ${[['지점 조달 (예수금)', (c) => c.brSrc], ['지점 운영 (대출 + 대외예치)', (c) => c.brUse - c.ib], ['본지점자금 (지점 → 본점)', (c) => c.ib, 'drv']].map(([k, f, cls]) => `<tr class="${cls || ''}"><td class="l">${k}</td><td>${bgF(f(a))}</td><td>${bgF(f(n))}</td><td><b>${bgF(f(b))}</b></td><td>${bgS(f(b) - f(a))}</td></tr>`).join('')}</table>`;
   const d = bgChartsData();
@@ -915,20 +925,22 @@ function bgPrint(){
       <h2>예산검토서식 <small>(${L.y} 예산)</small></h2><table><colgroup><col style="width:8%"><col><col><col><col><col><col><col><col><col style="width:8%"></colgroup><tr><th rowspan="2">구분</th><th colspan="4">자금조달</th><th colspan="4">자금운용</th><th rowspan="2">검토</th></tr><tr><th>수신예산(A)</th><th>자금수수(B)</th><th>본지점자금(C)</th><th>조달자금계(D)</th><th>여신예산(E)</th><th>본지점자금(F)</th><th>여유자금운용(G)</th><th>운용자금계(H)</th></tr>${rv('본점', R.hq)}${rv('지점', R.br)}${rv('합계', T, 'tot')}</table>
       <div class="note">정책자금 차입 ${bgF(b.policy.bw)} / 정책자금대출 ${bgF(b.policy.pl)} (서식 밖 상계) · 상환준비예치금 ${bgF(b.res)} = 예수금 ${bgF(b.dep)} × ${s.reservePct}% · 여유자금운용(G) = 본점 대내·대외 예치, 지점 대외예치</div>`],
     ['내부보고 · 분담금', `<div class="two"><div><h2>내부보고용 요약 <small>(본점 + 지점)</small></h2>${repT}</div>
-      <div><h2>분담금 · 내부이자</h2>${conT}<h2>내부손익 · 본지점자금</h2>${ibT}</div></div>`],
+      <div><h2>분담금 · 내부이자</h2>${conT}<h2>내부손익 · 본지점자금</h2>${ibT}</div></div>`, 'sum'],
     ['예산편성 그래프', `<div class="grid4"><div class="ch"><h2>과목군별 비교</h2>${leg3}${bgGroupedBars(d.groups, d.series, 720, 260)}</div><div class="ch"><h2>${L.prevY} 대비 증감 <small>(${L.y} 예산 − ${L.prev})</small></h2>${bgDiverge(d.delta, 600)}</div>
       <div class="ch"><h2>조달 · 운용 구성</h2><div class="leg">${['요구불', '저축성', '자금수수', '차입금'].map((k, i) => `<i style="background:${BG_CAT[i]}"></i>${k}`).join('')}</div>${bgStackBars(d.srcRows, ['요구불', '저축성', '자금수수', '차입금'], 600)}<div class="leg">${['상호대출', '정책대출', '대내예치', '대외예치'].map((k, i) => `<i style="background:${BG_CAT[i]}"></i>${k}`).join('')}</div>${bgStackBars(d.useRows, ['상호대출', '정책대출', '대내예치', '대외예치'], 600)}</div>
       <div class="ch"><h2>본점 · 지점 수신 / 여신 <small>(점선 = ${L.y} 목표)</small></h2>${leg3}${bgGroupedBars(d.branch, d.series, 720, 260, d.marks)}</div></div>`],
-    ['손익 구조 (추정)', bgPnlPrint()],
-    ['본점 과목별 내역', detail('hq')],
-    ['지점 과목별 내역', detail('br')],
-  ];
+    ['손익 구조 (추정 · 합산)', () => { const q = bgPnl('all'); return q.inc || q.exp ? bgPnlPrint('all') : null; }, 'sum'],
+    ...(() => { const ps = bgPnlSc in BG_PNL_SC ? bgPnlSc : 'all';   // 손익구조: 합산 1쪽, 본점·지점은 요약 + 과목별 금리 2쪽
+      return ps === 'all' ? [['손익 구조 (추정 · 합산)', () => bgPnlPrint('all'), 'pnl']] : [[`${BG_SC[ps]} 손익 구조 (추정)`, () => bgPnlPrint(ps, 'sum'), 'pnl'], [`${BG_SC[ps]} 과목별 금리 · 이자`, () => bgPnlPrint(ps, 'items'), 'pnl']]; })(),
+    ['본점 과목별 내역', () => detail('hq'), 'hq'],
+    ['지점 과목별 내역', () => detail('br'), 'br'],
+  ].filter(x => (x[2] || 'sum') === scr).map(([t, body]) => [t, typeof body === 'function' ? body() : body]).filter(x => x[1] !== null);
   const N = pages.length, stamp = `${L.y}년 예산편성 · 잔액 기준일 ${esc(s.baseDate)} · 단위 : 백만원 · ${bgLocked() ? '확정' : '작성중'}`;
   const fit = `<script>(function(){function fit(){document.querySelectorAll('.page').forEach(function(p){var i=p.querySelector('.in');i.style.zoom='';var cs=getComputedStyle(p),max=p.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom),h=i.scrollHeight;if(h>max)i.style.zoom=Math.max(.55,(max-2)/h).toFixed(3);});}
     fit();window.addEventListener('load',fit);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);window.addEventListener('beforeprint',fit);})();<\/script>`;
-  const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>예산편성 기초자료</title>${link}<style>${css}</style></head><body class="bgp">
+  const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>예산편성 기초자료 · ${scrName}</title>${link}<style>${css}</style></head><body class="bgp">
   ${pages.map(([t, body], i) => `<section class="page"><div class="in"><div class="title"><div><div class="org">${esc(org)}</div><h1>${t}</h1></div><div class="sub">${stamp}<br>출력 ${esc(kstToday())}</div></div>${body}</div><div class="ft"><span>${esc(org)} 예산편성 기초자료 ${L.y}</span><span>${i + 1} / ${N}</span></div></section>`).join('')}
   ${fit}</body></html>`;
-  if (typeof apPreview === 'function') apPreview(html, '예산편성 기초자료', `예산편성기초자료_${L.y}`, true);
+  if (typeof apPreview === 'function') apPreview(html, `예산편성 기초자료 · ${scrName}`, `예산편성기초자료_${L.y}_${scrName}`, true);
   else { const w = window.open('', '_blank'); w.document.write(html); w.document.close(); }
 }
