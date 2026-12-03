@@ -1073,7 +1073,7 @@ create table if not exists public.budget_vals (
   year int not null references public.budget_years(year) on delete cascade,
   item text not null check (char_length(item) between 3 and 60),
   scope text not null check (scope in ('본점','지점')),
-  col text not null check (col in ('prev','nov','plan')),
+  col text not null check (col in ('prev','nov','plan','rate','prate')),   -- rate = 새해 적용 금리(%), prate = 전년 금리(새 편성연도 만들 때 복사)
   val numeric(16,2),
   updated_by text not null default auth.email(),
   updated_at timestamptz not null default now(),
@@ -1109,3 +1109,7 @@ create policy bs_ins on public.budget_submit for insert to authenticated with ch
 create policy bs_del on public.budget_submit for delete to authenticated using (has_budget(scope) and budget_open(year));
 grant select, insert, update, delete on public.budget_years, public.budget_vals, public.budget_submit to authenticated;
 alter publication supabase_realtime add table public.budget_years, public.budget_vals, public.budget_submit;
+
+-- 예산편성 손익구조: 과목별 금리(rate/prate) 저장 허용 (기존 DB 반영용)
+alter table public.budget_vals drop constraint if exists budget_vals_col_check;
+alter table public.budget_vals add constraint budget_vals_col_check check (col in ('prev','nov','plan','rate','prate'));
