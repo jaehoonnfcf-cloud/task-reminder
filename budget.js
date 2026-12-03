@@ -59,6 +59,17 @@ const BG_XL = [
 // 요율(%) — 법정 출연금 요율만 기본값으로 두고, 내부 금리(본지점·자금수수)는 엑셀 불러오기나 설정에서 입력
 const BG_RATES = [['depins', '예금자보호기금 출연금', '예수금 평잔 ×', 0.15], ['agri', '농신보 출연금', '일반·예탁금대출 평잔 ×', 0.013], ['kinfa', '서민금융진흥원 출연금', '일반·예탁금대출 평잔 ×', 0.045],
   ['ib', '본지점자금 이자', '본지점자금 ×', null], ['xfdd', '자금수수 이자(요구불)', '자금수수 요구불 ×', null], ['xfsv', '자금수수 이자(저축성)', '자금수수 저축성 ×', null]];
+// 11월말 실제 잔액 맞추기 전용 항목 (예산 서식 밖의 대차대조표 과목) — 11월말 잔액 열에만 입력, 새해 예산 계산에는 넣지 않는다
+const BG_OTHER = [
+  { id: 'eq', side: 'src', lab: '자기자본', sub: '출자금·적립금·이익잉여금' }, { id: 'ol', side: 'src', lab: '기타부채', sub: '대손충당금·미지급비용·가수금 등' },
+  { id: 'fa', side: 'use', lab: '유형·무형자산', sub: '건물·토지·장비 등' }, { id: 'ec', side: 'use', lab: '경제사업 자금', sub: '사업미수금·재고 등' }, { id: 'oa', side: 'use', lab: '기타자산', sub: '현금시재·미수이자·가지급금 등' },
+];
+function bgOther(){   // 11월말 기타 조달·운용 (본점/지점/합계)과 실제 잔액 기준 남는 차이
+  const o = { src: { hq: 0, br: 0 }, use: { hq: 0, br: 0 }, any: false };
+  ['hq', 'br'].forEach(sc => BG_OTHER.forEach(x => { const v = bgV(`${sc}.ot.${x.id}`, 'nov'); if (v !== null){ o.any = true; o[x.side][sc] += v; } }));
+  const n = bgCalc('nov'); o.srcT = o.src.hq + o.src.br; o.useT = o.use.hq + o.use.br; o.formal = n.diff; o.left = n.diff + o.srcT - o.useT; o.n = n;
+  return o;
+}
 const BG_SERIES = { prev: '#9aa3b2', nov: '#00a888', plan: '#257de0' };   // 전년 예산(기준, 회색) · 11월말 잔액(청록) · 새해 예산(파랑)
 const BG_CAT = ['#257de0', '#f47230', '#00b894', '#f2a600'];              // 구성 차트 (dataviz 기본 범주색 1~4 순서)
 
@@ -328,7 +339,7 @@ function bgScopeHtml(sc){
     if (sc === 'br' && side === 'use') rows += sumRow('drv', '본지점자금 <span class="sb" style="color:inherit">(지점 → 본점 이전, 자동)</span>', 'ib');
     rows += sumRow('tot', `${BG_SC[sc]} ${side === 'src' ? '조달' : '운용'} 합계`, `side.${sc}.${side}`);
   }
-  rows += sumRow('bal', `${BG_SC[sc]} 조달 − 운용`, `bal.${sc}`);
+  rows += sumRow('bal', `${BG_SC[sc]} 조달 − 운용 <span class="sb">${L.novShort} 차이는 아래 ‘실제 잔액 맞추기’ 참고</span>`, `bal.${sc}`);
   const steps = `<div class="bgflow"><div><b>① ${L.novShort} 잔액 입력</b>${esc(s.baseDate)} 기준 과목별 실제 잔액</div><div><b>② 제안값 확인</b>${L.novShort} 잔액 × (1+증가율)을 ${s.round || 1} 단위로 반올림 — 누르면 예산 칸에 들어가요</div><div><b>③ ${L.y} 예산 확정 입력</b>엑셀처럼 여러 줄 붙여넣기도 돼요 · 칸마다 바로 저장</div><div><b>④ 입력완료</b>${sc === 'hq' ? '총괄 차액이 0이 되도록 조정 과목으로 맞춘 뒤' : '지점 남는 자금은 본지점자금으로 자동 이전'} 입력완료</div></div>`;
   const bal = sc === 'hq' && can ? `<button class="btn small" data-a="balance" title="조달·운용 차액을 조정 과목(${esc(bgItemName(s.balanceItem))})에 반영">⚖ 차액 맞추기 → ${esc(bgItemName(s.balanceItem))}</button>` : '';
   return `<div class="bgsec"><h3>${sc === 'hq' ? '🏢 본점' : '🏬 지점'} 과목별 입력 <small>(단위 : 백만원) ${can ? '· 칸을 고치면 바로 저장되고 다른 담당자 화면에도 실시간 반영' : '· 보기 전용 (입력 권한 없음)'}</small>
@@ -336,7 +347,7 @@ function bgScopeHtml(sc){
     ${steps}${bgTgtStrip(sc, can)}
     <div class="bgsc"><table class="bgt">${head}${rows}</table></div>
     <div class="bghint">진도율 = ${L.novShort} 잔액 ÷ ${L.prev} · ${L.novShort} 대비 = ${L.y} 예산 − ${L.novShort} 잔액(앞으로 늘려야 할 금액) · ${L.prev}는 관리자가 엑셀 불러오기로 넣은 확정 예산이에요.${sc === 'br' ? ' 지점은 조달과 운용의 차이가 본지점자금으로 본점에 넘어가므로 항상 균형이에요 (음수면 본점에서 지원).' : ' 본점 조달에는 지점에서 넘어오는 본지점자금이 자동으로 들어가요.'}</div></div>
-    ${bgContribHtml(sc)}`;
+    ${bgReconHtml(sc)}${bgContribHtml(sc)}`;
 }
 function bgTgtStrip(sc, can){
   const L = bgLabels(), t = bgTargets();
@@ -347,6 +358,24 @@ function bgTgtStrip(sc, can){
 }
 const bgItemName = (key) => { const it = bgItems().find(x => x.key === key); return it ? `${BG_SC[it.sc]} ${it.sub ? it.sub + ' ' : ''}${it.lab}` : key; };
 
+// 11월말 실제 잔액 맞추기 (각 입력 화면 아래, 11월말 열 전용)
+function bgReconHtml(sc){
+  const L = bgLabels(), can = bgCanEdit(sc);
+  const inp = (x) => { const k = `${sc}.ot.${x.id}`, v = bgV(k, 'nov'); return can ? `<input class="bgi" data-k="${k}" data-c="nov" data-sc="${sc}" inputmode="decimal" value="${v === null ? '' : bgF(v, v % 1 ? 2 : 0)}" />` : `<span>${bgF(v)}</span>`; };
+  const rows = (side) => BG_OTHER.filter(x => x.side === side).map(x => `<tr><td>${esc(x.lab)} <span class="sb">${esc(x.sub)}</span></td><td>${inp(x)}</td></tr>`).join('');
+  return `<div class="bgsec"><h3>🔎 ${L.novShort} 실제 잔액 맞추기 <small>(${L.nov} 전용 · ${L.y} 예산 계산에는 들어가지 않아요)</small></h3>
+    <div class="bghint" style="margin:0 0 10px">예산 서식은 <b>예수금·자금수수·차입금 ↔ 대출·예치금</b>만 다뤄서, 실제 잔액으로는 조달과 운용이 맞지 않는 게 정상이에요. 서식 밖의 과목(자기자본·기타부채 / 유형자산·경제사업·기타자산)을 넣으면 그 차이가 어디서 왔는지 맞춰 볼 수 있어요. 비워 두면 차이 전체를 ‘자기자본 등 기타 순자금’으로 봐요.</div>
+    <div class="bgtwo"><div><div class="bgsc"><table class="bgt" style="min-width:0"><tr><th>${BG_SC[sc]} 서식 밖 과목</th><th>${L.nov}</th></tr>
+      <tr class="gh"><td colspan="2">기타 조달 (+)</td></tr>${rows('src')}<tr class="gh"><td colspan="2">기타 운용 (−)</td></tr>${rows('use')}</table></div></div>
+      <div><table class="bgt" style="min-width:0"><tr><th>본점 + 지점 합계 (${L.nov})</th><th></th></tr>
+        <tr><td>서식 기준 조달 <span class="sb">예수금·자금수수·차입금</span></td><td data-o="rc.src"></td></tr>
+        <tr><td>서식 기준 운용 <span class="sb">대출·예치금</span></td><td data-o="rc.use"></td></tr>
+        <tr class="sub"><td>① 서식 기준 차이 (조달 − 운용)</td><td data-o="rc.formal"></td></tr>
+        <tr><td>② 기타 조달 합계 <span class="sb" data-o="rc.srcBy"></span></td><td data-o="rc.osrc"></td></tr>
+        <tr><td>③ 기타 운용 합계 <span class="sb" data-o="rc.useBy"></span></td><td data-o="rc.ouse"></td></tr>
+        <tr class="tot"><td>남는 차이 (① + ② − ③)</td><td data-o="rc.left"></td></tr></table>
+        <div class="bghint" data-o="rc.msg"></div></div></div></div>`;
+}
 // 분담금 (각 화면 아래)
 function bgContribHtml(sc){
   const L = bgLabels(), s = bgSet(), r = s.rates, a = bgCalc('prev'), b = bgCalc('plan');
@@ -397,7 +426,7 @@ function bgSumHtml(){
     <tr><th>구분</th><th>${L.prev}</th><th>${L.nov}</th><th>진도율</th><th>${L.y} 예산</th><th>${L.prevY} 대비 증감</th><th>증감률</th><th>${L.novShort} 대비</th><th>본점 / 지점 (${L.y})</th></tr>
     ${lines.map(([g1, g2, g3, f, cls]) => { const x = f(a), y = f(n), z = f(b), split = bgSplit(g3, g2, f);
       return `<tr class="${cls || ''}"><td>${[g1, g2, g3].filter(Boolean).join(' · ')}</td><td>${bgF(x)}</td><td>${bgF(y)}</td><td class="mut">${bgP(y, x)}</td><td><b>${bgF(z)}</b></td><td class="${z - x > 0 ? 'pos' : z - x < 0 ? 'neg' : ''}">${bgS(z - x)}</td><td class="mut">${x ? `${(((z - x) / x) * 100).toFixed(1)}%` : ''}</td><td>${bgS(z - y)}</td><td class="mut">${split}</td></tr>`; }).join('')}
-  </table></div></div>`;
+  </table></div>${(() => { const o = bgOther(); if (!o.n.src && !o.n.use) return ''; return `<div class="bghint">※ ${L.novShort} 차액 ${bgS(o.formal)}: 예산 서식 밖 과목(자기자본·기타부채 / 유형자산·경제사업·기타자산) 때문에 실제 잔액은 조달 ≠ 운용이 정상이에요. ${o.any ? `기타 조달 ${bgF(o.srcT)} − 기타 운용 ${bgF(o.useT)} 반영 후 남는 차이 ${bgS(o.left)}${Math.abs(o.left) < 0.5 ? ' ✓' : ''}.` : '본점·지점 입력 화면 아래 ‘실제 잔액 맞추기’에서 확인할 수 있어요.'} ${L.y} 예산은 서식 안에서 조달 = 운용으로 맞춰요.</div>`; })()}</div>`;
   // 내부손익 (본지점)
   const ibx = `<div class="bgsec"><h3>🔁 내부손익 · 본지점자금 <small>(지점 조달 − 지점 운영 = 본점으로 넘어가는 자금)</small></h3><div class="bgsc"><table class="bgt" style="min-width:640px">
     <tr><th>구분</th><th>${L.prev}</th><th>${L.nov}</th><th>${L.y} 예산</th><th>증감</th></tr>
@@ -496,6 +525,12 @@ function bgRefresh(){
     trio(`bal.${sc}`, (c) => (sc === 'hq' ? c.hqSrc - c.hqUse : c.brSrc - c.brUse)); });
   trio('dep.hq', (c) => c.depHq); trio('dep.br', (c) => c.depBr); trio('ib', (c) => c.ib);
   set('rsv.plan', `<b>${bgF(C.plan.res)}</b>`);
+  if (el.querySelector('[data-o="rc.left"]')){ const o = bgOther(), n = o.n;
+    set('rc.src', bgF(n.src)); set('rc.use', bgF(n.use)); set('rc.formal', `<b>${bgS(o.formal)}</b>`); set('rc.osrc', o.any ? '+' + bgF(o.srcT) : '<span class="mut">미입력</span>'); set('rc.ouse', o.any ? '−' + bgF(o.useT) : '<span class="mut">미입력</span>');
+    set('rc.srcBy', o.any ? `본점 ${bgF(o.src.hq)} · 지점 ${bgF(o.src.br)}` : ''); set('rc.useBy', o.any ? `본점 ${bgF(o.use.hq)} · 지점 ${bgF(o.use.br)}` : '');
+    set('rc.left', `<b>${o.any ? bgS(o.left) : '—'}</b>`);
+    set('rc.msg', !n.src && !n.use ? '11월말 잔액을 넣으면 계산돼요.' : !o.any ? `서식 기준 차이 ${bgS(o.formal)} → 실제 대차가 맞으려면 (기타 조달 − 기타 운용)이 ${bgS(-o.formal)}이어야 해요. ${o.formal < 0 ? '자기자본·기타부채가 유형자산·경제사업 자금 등보다 그만큼 많아서 대출·예치금 일부를 자기자본으로 운용하고 있다는 뜻이에요.' : o.formal > 0 ? '유형자산·경제사업 자금 등 기타 운용이 자기자본·기타부채보다 그만큼 많다는 뜻이에요.' : ''} 왼쪽에 실제 잔액을 넣으면 맞춰 볼 수 있어요.`
+      : Math.abs(o.left) < 0.5 ? '<b style="color:#0a7a2a">✓ 실제 잔액이 모두 맞아요</b> — 서식 기준 차이는 위 기타 과목 때문이에요.' : `<b style="color:#8a5200">남는 차이 ${bgS(o.left)}</b> — 빠진 과목이 있거나 입력 오류일 수 있어요 (본점·지점 둘 다 넣었는지 확인). 예산 확정과는 관계없어요.`); }
   ['dep', 'loan'].forEach(k => ['hq', 'br'].forEach(sc => { if (!el.querySelector(`[data-o="tg.${k}.${sc}.v"]`)) return; const r = bgTgtRow(k, sc, C.plan); if (r.t === null) return; const d = r.v - r.t;
     set(`tg.${k}.${sc}.v`, bgF(r.v)); set(`tg.${k}.${sc}.d`, Math.abs(d) < 0.5 ? '✓ 목표와 일치' : `${bgF(Math.abs(d))} ${d < 0 ? '부족' : '초과'}`, Math.abs(d) < 0.5 ? 'ok' : 'bad');
     el.querySelectorAll(`[data-o="tg.${k}.${sc}.bar"]`).forEach(x => { x.style.width = `${Math.min(100, r.t ? (r.v / r.t) * 100 : 0)}%`; x.style.background = Math.abs(d) < 0.5 ? '#1f845a' : d > 0 ? '#c9372c' : '#257de0'; }); }));
@@ -886,7 +921,7 @@ function bgPrint(){
     ${bgHasTarget() ? `<h2>${L.y} 목표 대비 <small>(수신 = 예수금, 여신 = 상호금융대출)</small></h2>${bgTgtTable(true)}` : ''}
     <h2>예산검토서식 <small>(${L.y} 예산)</small></h2><table><tr><th rowspan="2">구분</th><th colspan="4">자금조달</th><th colspan="4">자금운용</th><th rowspan="2">검토</th></tr><tr><th>수신예산(A)</th><th>자금수수(B)</th><th>본지점자금(C)</th><th>조달자금계(D)</th><th>여신예산(E)</th><th>본지점자금(F)</th><th>여유자금운용(G)</th><th>운용자금계(H)</th></tr>${rv('본점', R.hq)}${rv('지점', R.br)}<tr class="tot">${rv('합계', T).slice(4)}</table>
     <div style="font-size:10px;margin-top:3px">정책자금 차입 ${bgF(b.policy.bw)} / 정책자금대출 ${bgF(b.policy.pl)} · 상환준비예치금 ${bgF(b.res)} (예수금 ${bgF(b.dep)} × ${s.reservePct}%)</div>
-    <div class="two"><div><h2>내부보고용 요약</h2>${repT}</div><div><h2>분담금 · 내부이자</h2>${conT}</div></div></div>
+    <div class="two"><div><h2>내부보고용 요약</h2>${repT}${(() => { const o = bgOther(); return o.n.src || o.n.use ? `<div style="font-size:9.5px;margin-top:3px">※ ${L.novShort} 차액 ${bgS(o.formal)}은 서식 밖 과목(자기자본 등) 때문${o.any ? ` · 기타 조달 ${bgF(o.srcT)} − 기타 운용 ${bgF(o.useT)} 반영 후 남는 차이 ${bgS(o.left)}` : ''}</div>` : ''; })()}</div><div><h2>분담금 · 내부이자</h2>${conT}</div></div></div>
   <div class="page">${head('예산편성 그래프')}<div class="two"><div><h2>과목군별 비교</h2>${leg3}${bgGroupedBars(d.groups, d.series, 720, 270)}</div><div><h2>${L.prevY} 대비 증감</h2>${bgDiverge(d.delta)}</div></div>
     <div class="two"><div><h2>조달 구성</h2><div class="leg">${['요구불', '저축성', '자금수수', '차입금'].map((k, i) => `<i style="background:${BG_CAT[i]}"></i>${k}`).join('')}</div>${bgStackBars(d.srcRows, ['요구불', '저축성', '자금수수', '차입금'])}</div><div><h2>운용 구성</h2><div class="leg">${['상호대출', '정책대출', '대내예치', '대외예치'].map((k, i) => `<i style="background:${BG_CAT[i]}"></i>${k}`).join('')}</div>${bgStackBars(d.useRows, ['상호대출', '정책대출', '대내예치', '대외예치'])}</div></div>
     <h2>본점 · 지점 수신 / 여신 <small>(점선 = 목표)</small></h2>${leg3}<div style="max-width:78%">${bgGroupedBars(d.branch, d.series, 820, 230, d.marks)}</div></div>
