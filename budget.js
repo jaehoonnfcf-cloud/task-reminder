@@ -268,10 +268,12 @@ function bgRefreshSoon(){ clearTimeout(bgRefT); bgRefT = setTimeout(() => { if (
   .bgbarx{ height:6px; border-radius:99px; background:#f1e3bf; margin-top:6px; overflow:hidden; } .bgbarx i{ display:block; height:100%; background:#257de0; border-radius:99px; }
   .bgdiag{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px 18px; font-size:13.5px; } .bgdiag h4{ margin:4px 0 4px; font-size:14px; } .bgdiag ul{ margin:0; padding-left:18px; line-height:1.65; } .bgdiag .pos{ color:#0a7a2a; } .bgdiag .neg{ color:#b42318; } .bgdiag .mut{ color:var(--muted); }
   .bgph{ margin:2px 0 6px; font-size:14px; letter-spacing:.2em; } .bgph small{ letter-spacing:0; font-weight:500; color:var(--muted); }
-  .bgt.bgpt{ min-width:560px; } .bgt input.bgi.bgr{ width:72px; } .bgt .pos{ color:#0a7a2a; }
+  .bgpw{ display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,560px),1fr)); gap:14px 18px; align-items:start; }   /* 손익 표: 나란히 넣을 폭이 안 되면 위아래로 */
+  .bgt.bgpt{ min-width:0; font-size:13px; } .bgt.bgpt th,.bgt.bgpt td{ padding:3px 5px; } .bgt.bgpt td:first-child{ min-width:0; } .bgt.bgpt th:first-child{ width:34%; }
+  .bgt input.bgi.bgr{ width:64px; padding:5px 6px; font-size:13.5px; } .bgt input.bgi.bgr::placeholder{ color:#a3abb9; } .bgt .pos{ color:#0a7a2a; }
   .bgsubok{ font-size:12.5px; font-weight:800; color:#0a7a2a; }
   @media (max-width:1100px){ .bgkpi{ grid-template-columns:repeat(3,minmax(0,1fr)); } .bgflow{ grid-template-columns:repeat(2,minmax(0,1fr)); } }
-  @media (max-width:760px){ .bgdiag{ grid-template-columns:1fr; } .bgtgs{ grid-template-columns:1fr; } .bgkpi{ grid-template-columns:repeat(2,minmax(0,1fr)); } .bgtwo{ grid-template-columns:1fr; } .bgflow{ grid-template-columns:1fr; } .bgt td:first-child{ min-width:130px; } .bgt input.bgi{ width:96px; } }`;
+  @media (max-width:760px){ .bgdiag{ grid-template-columns:1fr; } .bgt.bgpt{ font-size:12px; } .bgt.bgpt tr > :nth-child(5):not([colspan]){ display:none; } .bgt.bgpt th,.bgt.bgpt td{ padding:3px 3px; } .bgt input.bgi.bgr{ width:46px; padding:4px 3px; font-size:12.5px; min-height:30px; } .bgt.bgpt td .sb{ display:block; font-size:11px; } .bgtgs{ grid-template-columns:1fr; } .bgkpi{ grid-template-columns:repeat(2,minmax(0,1fr)); } .bgtwo{ grid-template-columns:1fr; } .bgflow{ grid-template-columns:1fr; } .bgt td:first-child{ min-width:130px; } .bgt input.bgi{ width:96px; } }`;
   document.head.appendChild(st);
   const tip = document.createElement('div'); tip.className = 'bgtip'; tip.id = 'bgTip'; document.body.appendChild(tip);
 })();
