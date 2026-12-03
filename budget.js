@@ -515,13 +515,18 @@ function bgStackBars(rows, cats, W = 520, H = 150){   // rows: [{lab, vals:[..]}
   });
   return `<svg viewBox="0 0 ${W} ${padT + rows.length * (bh + gap)}" role="img" aria-label="구성 누적 막대">${g}</svg>`;
 }
-function bgDiverge(items, W = 560){
-  const rowH = 26, padL = 82, padR = 70, H = items.length * rowH + 10, iw = W - padL - padR, max = Math.max(1, ...items.map(x => Math.abs(x.v))), mid = padL + iw / 2;
+function bgDiverge(items, W = 560){   // 증감 막대: 이름 칸 · 음수 숫자 칸 · 0축 · 양수 숫자 칸을 따로 잡아 겹치지 않게
+  const rowH = 26, padL = 86, room = 66, H = items.length * rowH + 10, vals = items.filter(x => x.v !== null);
+  if (!vals.length) return `<div class="muted" style="font-size:13px;padding:28px 0;text-align:center">새해 예산을 입력하면 과목군별 증감이 여기에 나와요.</div>`;
+  const neg = Math.max(0, ...vals.map(x => -x.v)), pos = Math.max(0, ...vals.map(x => x.v)), lr = neg ? room : 0, rr = pos ? room : 0;
+  const k = (W - padL - lr - rr - 6) / Math.max(1, neg + pos), mid = padL + lr + neg * k;
   let g = `<line x1="${mid}" x2="${mid}" y1="0" y2="${H}" stroke="#9aa3b2"/>`;
-  items.forEach((it, i) => { const yy = 5 + i * rowH, w = (Math.abs(it.v) / max) * (iw / 2), pos = it.v >= 0, x = pos ? mid : mid - w;
-    g += `<text x="${padL - 8}" y="${yy + 15}" text-anchor="end" font-size="12" font-weight="700" fill="#44546f">${esc(it.lab)}</text>`;
-    if (w > 0) g += `<rect x="${x}" y="${yy + 3}" width="${Math.max(1, w)}" height="${rowH - 8}" rx="4" fill="${pos ? '#257de0' : '#f47230'}" ${bgTipAttr(`${it.lab}\n${bgS(it.v)} 백만원${it.p !== null ? ` (${it.p})` : ''}`)}/>`;
-    g += `<text x="${pos ? mid + w + 4 : mid - w - 4}" y="${yy + 15}" text-anchor="${pos ? 'start' : 'end'}" font-size="11.5" font-weight="800" fill="#16181d">${bgS(it.v)}</text>`; });
+  items.forEach((it, i) => { const yy = 5 + i * rowH;
+    g += `<text x="${padL - 10}" y="${yy + 15}" text-anchor="end" font-size="12" font-weight="700" fill="#44546f">${esc(it.lab)}</text>`;
+    if (it.v === null){ g += `<text x="${mid + 6}" y="${yy + 15}" font-size="11.5" fill="#8590a2">미입력</text>`; return; }
+    const w = Math.abs(it.v) * k, p = it.v >= 0, x = p ? mid : mid - w;
+    if (w > 0) g += `<rect x="${x}" y="${yy + 3}" width="${Math.max(1, w)}" height="${rowH - 8}" rx="4" fill="${p ? '#257de0' : '#f47230'}" ${bgTipAttr(`${it.lab}\n${bgS(it.v)} 백만원${it.p !== null ? ` (${it.p})` : ''}`)}/>`;
+    g += `<text x="${p ? mid + w + 5 : mid - w - 5}" y="${yy + 15}" text-anchor="${p ? 'start' : 'end'}" font-size="11.5" font-weight="800" fill="#16181d">${bgS(it.v)}</text>`; });
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="증감 막대">${g}</svg>`;
 }
 function bgChartsData(){
@@ -529,7 +534,8 @@ function bgChartsData(){
   const groups = BG_GROUPS.map(G => ({ lab: G.short, v: { prev: bgG(a, G.g), nov: bgG(n, G.g), plan: bgG(b, G.g) } }));
   const series = [{ k: 'prev', n: L.prev, c: BG_SERIES.prev }, { k: 'nov', n: L.nov, c: BG_SERIES.nov }, { k: 'plan', n: `${L.y} 예산`, c: BG_SERIES.plan, label: true }];
   const comp = (c, gs) => gs.map(g => bgG(c, g));
-  const delta = BG_GROUPS.map(G => { const p = bgG(a, G.g), q = bgG(b, G.g); return { lab: G.short, v: q - p, p: p ? `${(((q - p) / p) * 100).toFixed(1)}%` : null }; });
+  const auto = bgSet().reserveAuto, has = (g) => bgItems().some(it => it.g === g && !(auto && it.tags.includes('reserve')) && bgV(it.key, 'plan') !== null);   // 새해 예산을 하나도 안 넣은 과목군은 '미입력'
+  const delta = BG_GROUPS.map(G => { const p = bgG(a, G.g), q = bgG(b, G.g); return has(G.g) ? { lab: G.short, v: q - p, p: p ? `${(((q - p) / p) * 100).toFixed(1)}%` : null } : { lab: G.short, v: null, p: null }; });
   const branch = [{ lab: '본점 수신', v: { prev: a.depHq, nov: n.depHq, plan: b.depHq } }, { lab: '지점 수신', v: { prev: a.depBr, nov: n.depBr, plan: b.depBr } },
     { lab: '본점 여신', v: { prev: a.S.hq.ln + a.S.hq.pl, nov: n.S.hq.ln + n.S.hq.pl, plan: b.S.hq.ln + b.S.hq.pl } }, { lab: '지점 여신', v: { prev: a.S.br.ln, nov: n.S.br.ln, plan: b.S.br.ln } }];
   return { groups, series, delta, branch, L,
