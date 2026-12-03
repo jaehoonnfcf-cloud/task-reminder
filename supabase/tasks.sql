@@ -1008,3 +1008,34 @@ alter table public.debt_cases add column if not exists rights_issues jsonb check
 
 -- 현황판 규제유동성비율 전년말 기준값(%): 유동성 타일·상세의 전년말 표시에 사용. ⚙ 목표·전년말에서 관리자가 입력
 alter table public.perf_year add column if not exists prev_liq numeric(6,2) check (prev_liq is null or prev_liq >= 0);
+
+-- 업무 바로가기(🔗): 분류(link_cats) · 링크(links). 조회는 팀원 전체, 추가·수정·삭제·순서 변경은 관리자(⚙ 바로가기 관리).
+--  실제 링크 목록은 저장소(공개)에 넣지 않고 DB에만 둔다 (관리 화면의 '북마크 파일 가져오기'로 크롬·엣지 북마크 내보내기 파일을 넣을 수 있음)
+create table if not exists public.link_cats (
+  id bigint generated always as identity primary key,
+  name text not null check (char_length(name) between 1 and 40),
+  sort int not null default 0,
+  created_at timestamptz not null default now());
+create table if not exists public.links (
+  id bigint generated always as identity primary key,
+  cat_id bigint not null references public.link_cats(id) on delete cascade,
+  title text not null check (char_length(title) between 1 and 80),
+  url text not null check (url ~* '^https?://' and char_length(url) <= 2000),
+  note text not null default '' check (char_length(note) <= 100),
+  pinned boolean not null default false,
+  sort int not null default 0,
+  created_by text not null default auth.email(),
+  created_at timestamptz not null default now());
+create index if not exists links_cat_idx on public.links (cat_id, sort);
+alter table public.link_cats enable row level security;
+alter table public.links enable row level security;
+create policy lc_sel on public.link_cats for select to authenticated using (is_member());
+create policy lc_ins on public.link_cats for insert to authenticated with check (is_admin());
+create policy lc_upd on public.link_cats for update to authenticated using (is_admin()) with check (is_admin());
+create policy lc_del on public.link_cats for delete to authenticated using (is_admin());
+create policy lk_sel on public.links for select to authenticated using (is_member());
+create policy lk_ins on public.links for insert to authenticated with check (is_admin());
+create policy lk_upd on public.links for update to authenticated using (is_admin()) with check (is_admin());
+create policy lk_del on public.links for delete to authenticated using (is_admin());
+grant select, insert, update, delete on public.link_cats, public.links to authenticated;
+alter publication supabase_realtime add table public.link_cats, public.links;

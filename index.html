@@ -664,6 +664,7 @@
       <button data-div="debt" id="debtBtn"><span class="lf">🛠 사후관리</span><span class="ls">사후</span><span class="n" id="nDebt"></span></button>
       <button data-div="personal"><span class="lf">🔒 개인업무</span><span class="ls">개인</span><span class="n" id="nPersonal"></span></button>
       <button data-div="event"><span class="lf">🎉 이벤트</span><span class="ls">이벤트</span></button>
+      <button data-div="links"><span class="lf">🔗 업무 바로가기</span><span class="ls">바로가기</span></button>
     </div>
     <span class="spacer"></span>
     <span class="pill ro" id="roPill" style="display:none" title="이 업무구분에 대한 등록·수정 권한이 없습니다">👀 보기 전용</span>
@@ -708,6 +709,7 @@
     <div id="fire"></div>
     <div id="event"></div>
     <div id="liq"></div>
+    <div id="links"></div>
     <div id="debt"><div class="seg" id="dbTabs"><button data-t="debt">📞 <span class="svlf">연체채권관리</span><span class="svls">연체채권</span></button><button data-t="survey">🏭 <span class="svlf">정책자금실태조사</span><span class="svls">실태조사</span></button><button data-t="fund" id="dbTabFund" style="display:none">💰 <span class="svlf">자금운영관리</span><span class="svls">자금</span></button></div><div id="debtMain"></div><div id="survey"></div><div id="fund"></div></div>
     <div id="personal" style="display:none">
       <div id="pcal"></div>
@@ -952,7 +954,7 @@
     } catch (e) {}
   }
   tickClock(); setInterval(tickClock, 15000); setInterval(() => { if (me && !document.hidden) syncClock(); }, 600000);
-  const SCREENS = ['home', 'liq', 'deposit', 'credit', 'appraisal', 'debt', 'personal', 'event'];
+  const SCREENS = ['home', 'liq', 'deposit', 'credit', 'appraisal', 'debt', 'personal', 'event', 'links'];
   const hashDiv = () => { const d = location.hash.replace('#', ''); return SCREENS.includes(d) && true ? d : null; };
   let started = false;   // 로그인 이벤트(토큰 갱신·탭 복귀 등)로 start() 가 다시 불려도 보던 화면을 바꾸지 않도록
   async function start(session){
@@ -964,7 +966,7 @@
     if (!started) setInterval(async () => { if (!document.hidden){ await loadAvatars(); renderWho(); render(); } }, 50 * 60 * 1000);   // 서명 URL 갱신
     if (!started) divn = hashDiv() || 'home';   // 열 때마다 현황판이 기본화면 (주소 끝 #credit 등으로 바로 열 수도 있음)
     started = true;
-    await loadTelegram(); await loadTasks(); await loadPersonal(); await loadAppraisal(); if (typeof loadEvent === 'function') await loadEvent(); if (typeof loadRti === 'function') await loadRti(); if (typeof loadDep === 'function') await loadDep(); if (typeof loadLc === 'function') await loadLc(); if (typeof loadDebt === 'function') await loadDebt(); if (typeof loadCal === 'function') await loadCal(); if (typeof loadPcal === 'function') await loadPcal(); if (typeof loadPerf === 'function') await loadPerf(); if (typeof loadLiq === 'function') loadLiq(); ensureSide(); startRealtime();
+    await loadTelegram(); await loadTasks(); await loadPersonal(); await loadAppraisal(); if (typeof loadEvent === 'function') await loadEvent(); if (typeof loadRti === 'function') await loadRti(); if (typeof loadDep === 'function') await loadDep(); if (typeof loadLc === 'function') await loadLc(); if (typeof loadDebt === 'function') await loadDebt(); if (typeof loadCal === 'function') await loadCal(); if (typeof loadPcal === 'function') await loadPcal(); if (typeof loadPerf === 'function') await loadPerf(); if (typeof loadLiq === 'function') loadLiq(); if (typeof loadLinks === 'function') loadLinks(); ensureSide(); startRealtime();
   }
 
   async function reloadMembers(){
@@ -1096,11 +1098,11 @@
 
   // ---------- 목록 렌더 ----------
   function applyDivUI(){
-    const personal = divn === 'personal', appr = divn === 'appraisal', debt = divn === 'debt', home = divn === 'home', ev = divn === 'event', liq = divn === 'liq';
+    const personal = divn === 'personal', appr = divn === 'appraisal', debt = divn === 'debt', home = divn === 'home', ev = divn === 'event', liq = divn === 'liq', lnk = divn === 'links';
     $('app').dataset.div = divn;
     const nm = (nameOf(me) || '').trim() || '담당자';
-    $('helloT').innerHTML = liq ? '유동성 상황판이에요 💧<br><span>분기말 비율을 미리 보고 만기를 나눠요</span>' : ev ? '이벤트 일정이에요 🎉<br><span>검진·연차·반차를 겹치지 않게 골라요</span>' : home ? `안녕하세요, ${esc(nm)}님 👋<br><span>오늘의 조합 현황이에요</span>` : debt ? '사후관리 현황이에요 🛠<br><span>오늘 챙길 조치부터 확인해요</span>' : appr ? '새 의뢰 전에,<br><span>기존 기록부터 찾아볼까요? 🔍</span>' : personal ? '나만 보는 업무예요 🔒<br><span>오늘 할 일부터 확인해요</span>' : `안녕하세요, ${esc(nm)}님 👋<br><span>오늘 챙겨야 할 업무예요</span>`;
-    $('home').style.display = home ? 'flex' : 'none'; $('shared').style.display = personal || appr || debt || home || ev || liq ? 'none' : 'flex'; $('event').style.display = ev ? 'flex' : 'none'; $('liq').style.display = liq ? 'flex' : 'none'; $('debt').style.display = debt ? 'flex' : 'none'; $('debtBtn').style.display = ''; $('personal').style.display = personal ? 'flex' : 'none'; $('appraisal').style.display = appr ? 'flex' : 'none'; $('rti').style.display = appr && typeof apTab !== 'undefined' && apTab === 'rti' ? 'flex' : 'none'; $('dep').style.display = appr && typeof apTab !== 'undefined' && apTab === 'dep' ? 'flex' : 'none'; $('fire').style.display = appr && typeof apTab !== 'undefined' && apTab === 'fire' ? 'flex' : 'none';
+    $('helloT').innerHTML = lnk ? '업무 바로가기예요 🔗<br><span>누르면 새 탭으로 열려요</span>' : liq ? '유동성 상황판이에요 💧<br><span>분기말 비율을 미리 보고 만기를 나눠요</span>' : ev ? '이벤트 일정이에요 🎉<br><span>검진·연차·반차를 겹치지 않게 골라요</span>' : home ? `안녕하세요, ${esc(nm)}님 👋<br><span>오늘의 조합 현황이에요</span>` : debt ? '사후관리 현황이에요 🛠<br><span>오늘 챙길 조치부터 확인해요</span>' : appr ? '새 의뢰 전에,<br><span>기존 기록부터 찾아볼까요? 🔍</span>' : personal ? '나만 보는 업무예요 🔒<br><span>오늘 할 일부터 확인해요</span>' : `안녕하세요, ${esc(nm)}님 👋<br><span>오늘 챙겨야 할 업무예요</span>`;
+    $('home').style.display = home ? 'flex' : 'none'; $('shared').style.display = personal || appr || debt || home || ev || liq || lnk ? 'none' : 'flex'; $('links').style.display = lnk ? 'flex' : 'none'; $('event').style.display = ev ? 'flex' : 'none'; $('liq').style.display = liq ? 'flex' : 'none'; $('debt').style.display = debt ? 'flex' : 'none'; $('debtBtn').style.display = ''; $('personal').style.display = personal ? 'flex' : 'none'; $('appraisal').style.display = appr ? 'flex' : 'none'; $('rti').style.display = appr && typeof apTab !== 'undefined' && apTab === 'rti' ? 'flex' : 'none'; $('dep').style.display = appr && typeof apTab !== 'undefined' && apTab === 'dep' ? 'flex' : 'none'; $('fire').style.display = appr && typeof apTab !== 'undefined' && apTab === 'fire' ? 'flex' : 'none';
     document.querySelectorAll('#divBtns button').forEach(b => b.classList.toggle('on', b.dataset.div === divn));
     const pToday = kstToday(), pDue = ptasks.filter(t => !t.done_at && t.due_date && t.due_date <= pToday).length;
     $('nPersonal').textContent = pDue || ''; $('nPersonal').style.display = pDue ? '' : 'none';
@@ -1108,12 +1110,12 @@
     $('nCredit').textContent = myOpen('credit') || ''; $('nDeposit').textContent = myOpen('deposit') || '';
     $('nCredit').style.display = myOpen('credit') ? '' : 'none'; $('nDeposit').style.display = myOpen('deposit') ? '' : 'none';
     const fundTab = debt && typeof dbTab !== 'undefined' && dbTab === 'fund';
-    const w = !home && !ev && !liq && !fundTab && (personal || canWrite(divn));   // debt 도 canWrite('debt'), 현황판에는 새 업무 버튼 없음
+    const w = !home && !ev && !liq && !lnk && !fundTab && (personal || canWrite(divn));   // debt 도 canWrite('debt'), 현황판에는 새 업무 버튼 없음
     $('newBtn').style.display = w ? '' : 'none';
     { const full = debt ? (typeof dbTab !== 'undefined' && dbTab === 'survey' ? '＋ 조사 대상 등록' : '＋ 연체채권 등록') : personal ? '＋ 개인 할 일' : appr ? (typeof apTab !== 'undefined' && apTab === 'rti' ? '＋ 새 RTI 계산' : typeof apTab !== 'undefined' && apTab === 'dep' ? '＋ 새 차감계산' : typeof apTab !== 'undefined' && apTab === 'fire' ? '＋ 새 화재보험 판단' : '＋ 새 감정평가 의뢰') : '＋ 새 업무',
         short = { '＋ 조사 대상 등록': '＋ 조사 등록', '＋ 연체채권 등록': '＋ 채권 등록', '＋ 개인 할 일': '＋ 할 일', '＋ 새 RTI 계산': '＋ 새 계산', '＋ 새 차감계산': '＋ 새 계산', '＋ 새 감정평가 의뢰': '＋ 새 의뢰' }[full] || full;
       $('newBtn').innerHTML = `<span class="bf">${esc(full)}</span><span class="bs">${esc(short)}</span>`; $('newBtn').title = full.replace('＋ ', ''); }
-    $('roPill').style.display = w || home || ev || liq || fundTab ? 'none' : '';
+    $('roPill').style.display = w || home || ev || liq || lnk || fundTab ? 'none' : '';
     $('typeSeg').style.display = 'none';   // 대출/일반은 이제 메뉴로 분리됨
     renderRecentComments();
   }
@@ -1123,6 +1125,7 @@
     if (divn === 'home') return typeof renderPerf === 'function' ? renderPerf() : undefined;
     if (divn === 'event') return typeof renderEvent === 'function' ? renderEvent() : undefined;
     if (divn === 'liq') return typeof renderLiq === 'function' ? renderLiq() : undefined;
+    if (divn === 'links') return typeof renderLinks === 'function' ? renderLinks() : undefined;
     if (divn === 'personal') return renderPersonal();
     if (divn === 'appraisal') return renderAppraisal();
     if (divn === 'debt') return renderDebt();
@@ -1501,6 +1504,8 @@
         .on('postgres_changes', { event: '*', schema: 'public', table: 'personal_events' }, () => { if (typeof schedulePcal === 'function') schedulePcal(); })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'debt_cases' }, () => { if (typeof scheduleDebt === 'function') scheduleDebt(); })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'fund_days' }, () => { if (typeof loadFund === 'function' && typeof divn !== 'undefined' && divn === 'debt') loadFund(); })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'link_cats' }, () => { if (typeof scheduleLinks === 'function') scheduleLinks(); })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'links' }, () => { if (typeof scheduleLinks === 'function') scheduleLinks(); })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'event_bookings' }, () => { if (typeof scheduleEvent === 'function') scheduleEvent(); })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'deposit_calcs' }, () => { if (typeof scheduleDep === 'function') scheduleDep(); })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'fire_judgments' }, () => { if (typeof loadLc === 'function') loadLc(); })
@@ -1580,6 +1585,7 @@
     if (divn === 'debt') loadDebt();
     if (divn === 'event' && typeof loadEvent === 'function') loadEvent();
     if (divn === 'liq' && typeof loadLiq === 'function') loadLiq();
+    if (divn === 'links' && typeof loadLinks === 'function') loadLinks();
   };
   // 모바일 햄버거 메뉴: 가려진 업무구분 버튼(#divBtns)을 서랍에 크게 다시 보여주고, 누르면 원래 버튼을 눌러 같은 동작을 한다
   const mi = (d) => `<svg class="mi" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -1587,7 +1593,8 @@
     home: mi('<path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 8h6V4h-6z"/>'), liq: mi('<path d="M12 3s6 6.5 6 11a6 6 0 01-12 0c0-4.5 6-11 6-11z"/>'),
     deposit: mi('<path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>'), credit: mi('<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 012-2h2a2 2 0 012 2v2M3 13h18"/>'),
     appraisal: mi('<path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6"/>'), debt: mi('<path d="M14.7 6.3a4 4 0 00-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 005.4-5.4l-2.4 2.4-2.6-.6-.6-2.6z"/>'),
-    personal: mi('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>'), event: mi('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/>') };
+    personal: mi('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>'), event: mi('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/>'),
+    links: mi('<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>') };
   document.querySelectorAll('#divBtns button[data-div]').forEach(b => { const lf = b.querySelector('.lf'); if (lf && NAV_IC[b.dataset.div]) lf.innerHTML = NAV_IC[b.dataset.div] + '<span>' + esc(lf.textContent.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '').trim()) + '</span>'; });
   const navBtns = () => [...document.querySelectorAll('#divBtns button')].filter(b => b.style.display !== 'none');
   const navLabel = (b) => b.querySelector('.lf').textContent.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '').trim();
@@ -2276,5 +2283,6 @@
 <script src="loancheck.js?v=9"></script>
 <script src="cover.js?v=1"></script>
 <script src="liquidity.js?v=6"></script>
+<script src="links.js?v=1"></script>
 </body>
 </html>
