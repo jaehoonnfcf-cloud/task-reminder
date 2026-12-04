@@ -48,8 +48,8 @@ function bgPnl(sc, col = 'plan'){
       return Object.assign(G, { bal: b, amt, rate, spread: rate === null || base === null ? null : G.side === 'use' ? rate - base : base - rate, share: (G.side === 'use' ? inc : exp) ? amt / (G.side === 'use' ? inc : exp) : 0 }); });
   const wavg = (gs) => { const rs = rows.filter(x => gs.includes(x.g) && x.rate !== null && x.bal), b = rs.reduce((a, x) => a + x.bal, 0); return b ? rs.reduce((a, x) => a + x.bal * x.rate, 0) / b : null; };
   const contrib = sc === 'all' ? c.contrib.total : sc === 'hq' ? c.contrib.hqTotal : c.contrib.brTotal, o = bgOtherPn(sc, col);
-  const nii = inc - exp, gross = nii - contrib + o.oi - o.oc;
-  return { sc, col, mid, rows, groups, inc, exp, nii, contrib, oi: o.oi, oc: o.oc, gross, useBal, srcBal, yieldR: useBal ? (inc / useBal) * 100 : null, costR: srcBal ? (exp / srcBal) * 100 : null,
+  const prov = bgProv(sc, col).total, nii = inc - exp, gross = nii - contrib - prov + o.oi - o.oc;   // 대손충당금(자동 + 추가) 차감
+  return { sc, col, mid, rows, groups, inc, exp, nii, contrib, prov, oi: o.oi, oc: o.oc, gross, useBal, srcBal, yieldR: useBal ? (inc / useBal) * 100 : null, costR: srcBal ? (exp / srcBal) * 100 : null,
     nim: useBal ? (nii / useBal) * 100 : null, loanR: wavg(['ln', 'pl']), depR: wavg(['dd', 'sv']), base, baseSrc, ibR, ibBal, missing: rows.filter(x => x.has && x.rate === null && !x.drv), missIb: ibBal && ibR === null && sc !== 'all' };
 }
 const bgPct = (v, dp = 2) => (v === null || v === undefined || !isFinite(v) ? '-' : `${v.toFixed(dp)}%`);
@@ -57,7 +57,7 @@ const bgPp = (v) => { if (v === null || v === undefined || !isFinite(v)) return 
 
 // ---------- 차트 ----------
 function bgWaterfall(p, W = 560, H = 230){
-  const steps = [['이자수익', p.inc, 1], ['이자비용', -p.exp, 1], ['출연금', -p.contrib, 1], ...(p.oi ? [['기타수익', p.oi, 1]] : []), ...(p.oc ? [['기타비용', -p.oc, 1]] : []), ['사업총이익', p.gross, 0]];
+  const steps = [['이자수익', p.inc, 1], ['이자비용', -p.exp, 1], ['출연금', -p.contrib, 1], ...(p.prov ? [['대손충당금', -p.prov, 1]] : []), ...(p.oi ? [['기타수익', p.oi, 1]] : []), ...(p.oc ? [['기타비용', -p.oc, 1]] : []), ['사업총이익', p.gross, 0]];
   if (!p.inc && !p.exp) return '<div class="muted" style="font-size:13px;padding:40px 0;text-align:center">금리를 넣으면 수익 → 비용 → 사업총이익 흐름이 여기에 나와요.</div>';
   const padL = 10, padR = 10, padT = 22, padB = 30, ih = H - padT - padB, n = steps.length, gw = (W - padL - padR) / n, bw = Math.min(64, gw * 0.62);
   let run = 0, lo = 0, hi = 0; steps.forEach(([, v, f]) => { if (f){ run += v; } else run = v; lo = Math.min(lo, run); hi = Math.max(hi, run, f ? run - v : 0); });
@@ -113,7 +113,7 @@ function bgPnlHtml(){
   const tabs = `<span class="bgtabs">${Object.entries(BG_PNL_SC).map(([k, n]) => `<button data-a="pnlsc" data-sc="${k}" class="${sc === k ? 'on' : ''}">${n}</button>`).join('')}</span>`;
   const basis = s.pnlBasis === 'mid' ? `평잔 = (${L.novShort} 잔액 + ${L.y} 예산) ÷ 2` : `평잔 = ${L.y} 예산 잔액`;
   return `<div class="bgsec"><h3>💹 손익구조 <small>(추정 · 백만원 · ${basis})</small><span style="flex:1"></span>${tabs}</h3>
-      <div class="bghint" style="margin-top:0">조달 과목은 <b>평잔 × 금리 = 이자비용</b>, 운용 과목은 <b>평잔 × 금리 = 이자수익</b>. 순이자이익에서 출연금을 빼고 기타 수익·비용을 더하면 <b>사업총이익(추정)</b>이에요.
+      <div class="bghint" style="margin-top:0">조달 과목은 <b>평잔 × 금리 = 이자비용</b>, 운용 과목은 <b>평잔 × 금리 = 이자수익</b>. 순이자이익에서 출연금·대손충당금을 빼고 기타 수익·비용을 더하면 <b>사업총이익(추정)</b>이에요.
       <b>10억당 기여</b>는 그 과목을 10억 늘렸을 때(남는 자금은 기준금리로 굴린다고 보고) 1년 이익이 얼마나 바뀌는지예요 — 플러스가 클수록 늘릴 과목, 마이너스면 줄이거나 금리를 다시 볼 과목.</div></div>
     <div id="bgPnlOut"></div>
     ${sc === 'all' ? '<div id="bgPnlAll"></div>' : bgPnlTables(sc)}`;
@@ -121,7 +121,7 @@ function bgPnlHtml(){
 function bgPnlKpis(p, pa){
   const L = bgLabels(), kpi = (k, v, d, cls = '') => `<div class="${cls}"><div class="k">${k}</div><div class="v">${v}</div><div class="d">${d}</div></div>`;
   return `<div class="bgkpi">${kpi('이자수익 (운용)', bgF(p.inc, 0), `운용수익률 ${bgPct(p.yieldR)}`)}${kpi('이자비용 (조달)', bgF(p.exp, 0), `조달원가율 ${bgPct(p.costR)}`)}
-    ${kpi('순이자이익', bgF(p.nii, 0), `이자마진(NIM) ${bgPct(p.nim)}`)}${kpi('출연금 · 기타', bgS(-p.contrib + p.oi - p.oc, 0), `출연금 ${bgF(p.contrib, 0)}${p.oi || p.oc ? ` · 기타 ${bgS(p.oi - p.oc, 0)}` : ''}`)}
+    ${kpi('순이자이익', bgF(p.nii, 0), `이자마진(NIM) ${bgPct(p.nim)}`)}${kpi('출연금 · 충당금 · 기타', bgS(-p.contrib - p.prov + p.oi - p.oc, 0), `출연금 ${bgF(p.contrib, 0)} · 충당금 ${bgF(p.prov, 0)}${p.oi || p.oc ? ` · 기타 ${bgS(p.oi - p.oc, 0)}` : ''}`)}
     ${kpi('사업총이익 (추정)', bgF(p.gross, 0), `${L.prev} 기준 ${bgF(pa.gross, 0)} · ${bgS(p.gross - pa.gross, 0)}`, p.gross < 0 ? 'bad' : 'okk')}
     ${kpi('예대금리차', p.loanR !== null && p.depR !== null ? `${(p.loanR - p.depR).toFixed(2)}%p` : '-', `대출 ${bgPct(p.loanR)} · 예금 ${bgPct(p.depR)}`)}</div>`;
 }
@@ -175,7 +175,7 @@ function bgPnlAllHtml(){
 }
 function bgPnlCompare(P, A, print){
   const L = bgLabels(), ib = (p) => (p.sc === 'all' ? 0 : (p.groups.find(G => G.g === 'ib') || { amt: 0 }).amt * (p.sc === 'hq' ? -1 : 1));
-  const rows = [['이자수익', (p) => p.inc], ['이자비용', (p) => -p.exp], ['순이자이익', (p) => p.nii, 'sub'], ['└ 본지점 이자 (내부)', ib, 'mut'], ['출연금', (p) => -p.contrib], ['기타 수익 − 비용', (p) => p.oi - p.oc], ['사업총이익 (추정)', (p) => p.gross, 'tot']];
+  const rows = [['이자수익', (p) => p.inc], ['이자비용', (p) => -p.exp], ['순이자이익', (p) => p.nii, 'sub'], ['└ 본지점 이자 (내부)', ib, 'mut'], ['출연금', (p) => -p.contrib], ['대손충당금', (p) => -p.prov], ['기타 수익 − 비용', (p) => p.oi - p.oc], ['사업총이익 (추정)', (p) => p.gross, 'tot']];
   const rr = [['운용수익률', (p) => p.yieldR], ['조달원가율', (p) => p.costR], ['이자마진(NIM)', (p) => p.nim], ['예대금리차', (p) => (p.loanR !== null && p.depR !== null ? p.loanR - p.depR : null)]];
   const c = print ? '' : 'bgt';
   return `<div class="bgsc"><table class="${c}" style="${print ? '' : 'min-width:640px'}">${print ? '<colgroup><col style="width:25%"><col><col><col><col><col></colgroup>' : ''}<tr><th>구분</th><th>본점</th><th>지점</th><th>합산 ${L.y}</th><th>합산 ${L.prevY} 기준</th><th>증감</th></tr>
@@ -217,7 +217,7 @@ function bgPnlPrint(sc = 'all', part = 'sum'){
 function bgPnlPrintScope(sc, part){
   const L = bgLabels(), p = bgPnl(sc), a = bgPnl(sc, 'prev'), d = bgPnlDiag(p, 4);
   const ibAmt = (q) => (q.groups.find(G => G.g === 'ib') || { amt: 0 }).amt;
-  const sumRows = [['이자수익', (q) => q.inc], ['이자비용', (q) => -q.exp], ['순이자이익', (q) => q.nii, 'sub'], [`└ 본지점 이자 (${sc === 'hq' ? '비용' : '수익'})`, (q) => ibAmt(q) * (sc === 'hq' ? -1 : 1)], ['출연금', (q) => -q.contrib], ['기타 수익 − 비용', (q) => q.oi - q.oc], ['사업총이익 (추정)', (q) => q.gross, 'tot']];
+  const sumRows = [['이자수익', (q) => q.inc], ['이자비용', (q) => -q.exp], ['순이자이익', (q) => q.nii, 'sub'], [`└ 본지점 이자 (${sc === 'hq' ? '비용' : '수익'})`, (q) => ibAmt(q) * (sc === 'hq' ? -1 : 1)], ['출연금', (q) => -q.contrib], ['대손충당금', (q) => -q.prov], ['기타 수익 − 비용', (q) => q.oi - q.oc], ['사업총이익 (추정)', (q) => q.gross, 'tot']];
   const rr = [['운용수익률', (q) => q.yieldR], ['조달원가율', (q) => q.costR], ['이자마진(NIM)', (q) => q.nim], ['예대금리차', (q) => (q.loanR !== null && q.depR !== null ? q.loanR - q.depR : null)]];
   const sumT = `<table><colgroup><col style="width:34%"><col><col><col></colgroup><tr><th>구분</th><th>${L.y}</th><th>${L.prevY} 기준</th><th>증감</th></tr>
     ${sumRows.map(([k, f, cls]) => `<tr class="${cls || ''}"><td class="l">${k}</td><td><b>${bgS(f(p), 1)}</b></td><td>${bgS(f(a), 1)}</td><td>${bgS(f(p) - f(a), 1)}</td></tr>`).join('')}
@@ -259,7 +259,7 @@ function bgPnlSheet(){
     p.rows.forEach(x => aoa.push([BG_SC[sc], x.side === 'src' ? '조달(비용)' : '운용(수익)', x.drv ? '본지점자금' : (BG_GROUPS.find(G => G.g === x.g) || {}).short, x.lab, x.has ? Math.round(x.bal * 100) / 100 : null, x.rate, x.amt === null ? null : Math.round(x.amt * 100) / 100, x.per10 === null ? null : Math.round(x.per10 * 100) / 100])); }
   aoa.push([], ['요약', '본점', '지점', '합산', `합산 ${L.prevY} 기준`]);
   const P = { hq: bgPnl('hq'), br: bgPnl('br'), all: bgPnl('all') }, A = bgPnl('all', 'prev'), r2 = (v) => (v === null ? null : Math.round(v * 100) / 100);
-  [['이자수익', (p) => p.inc], ['이자비용', (p) => p.exp], ['순이자이익', (p) => p.nii], ['출연금', (p) => p.contrib], ['기타수익', (p) => p.oi], ['기타비용', (p) => p.oc], ['사업총이익(추정)', (p) => p.gross],
+  [['이자수익', (p) => p.inc], ['이자비용', (p) => p.exp], ['순이자이익', (p) => p.nii], ['출연금', (p) => p.contrib], ['대손충당금', (p) => p.prov], ['기타수익', (p) => p.oi], ['기타비용', (p) => p.oc], ['사업총이익(추정)', (p) => p.gross],
     ['운용수익률(%)', (p) => p.yieldR], ['조달원가율(%)', (p) => p.costR], ['이자마진 NIM(%)', (p) => p.nim]].forEach(([k, f]) => aoa.push([k, r2(f(P.hq)), r2(f(P.br)), r2(f(P.all)), r2(f(A))]));
   return aoa;
 }
