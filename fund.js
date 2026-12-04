@@ -1,4 +1,4 @@
-// 사후관리 > 자금운영관리 — 기존 엑셀(자금운영현황)의 7개 항목을 기준일자별로 입력·보관하고, 합계·연동값을 자동 계산한다.
+// 경영기획 > 자금운영관리 — 기존 엑셀(자금운영현황)의 7개 항목을 기준일자별로 입력·보관하고, 합계·연동값을 자동 계산한다.
 // 1 자금조달 및 운영 · 2 중앙회 자금현황 · 3 법인자금현황 · 4 대외예치금현황 · 5 대출 실행예정현황 · 6 자금집행 예정내역 · 7 기타사항
 // 기준일자마다 한 건(fund_days.data JSON)으로 저장하고, 새 날짜는 직전 기록을 복사해서 시작한다. 사후관리 권한자(perm_debt)·관리자만 조회·입력.
 // 전역(sb, $, esc, me, kstToday, toast, debtCan)과 appraisal.js 의 apPreview / apSettings / AP_FONT 를 함께 쓴다.
@@ -100,7 +100,7 @@ async function loadFund(){
   if (error){ console.warn('자금운영 불러오기 실패', error.message); return; }
   if (!rr.error) fdRates = rr.data || [];
   fdDays = new Map((data || []).map(r => [r.day, r])); fdLoaded = true;
-  if (typeof divn !== 'undefined' && divn === 'debt' && typeof dbTab !== 'undefined' && dbTab === 'fund'){
+  if (typeof divn !== 'undefined' && divn === 'plan' && typeof plTab !== 'undefined' && plTab === 'fund'){
     if (!fdDirty){ fdPick(fdDay || '', true); renderFund(); } else fdRefreshHist();
   }
 }
