@@ -347,16 +347,10 @@ document.getElementById('dbTabs').addEventListener('click', (e) => {
   dbTab = b.dataset.t; try { localStorage.setItem('dbTab', dbTab); } catch (x) {}
   if (typeof render === 'function') render(); else renderDebt();
 });
-let dbTab = (() => { try { const t = localStorage.getItem('dbTab'); return t === 'survey' || t === 'fund' || t === 'budget' ? t : 'debt'; } catch (e) { return 'debt'; } })();
+let dbTab = (() => { try { const t = localStorage.getItem('dbTab'); return t === 'survey' ? t : 'debt'; } catch (e) { return 'debt'; } })();   // 자금운영관리·예산편성은 📈 경영기획 메뉴로 옮김(plan.js)
 function renderDebt(){
-  $('dbTabFund').style.display = debtCan() ? '' : 'none';   // 자금운영관리는 사후관리 권한자·관리자만
-  if (dbTab === 'fund' && !debtCan()) dbTab = 'debt';
-  const bgOk = typeof bgCanView === 'function' && bgCanView(); $('dbTabBudget').style.display = bgOk ? '' : 'none';   // 예산편성: 관리자·예산 담당자·사후관리 권한자
-  if (dbTab === 'budget' && !bgOk) dbTab = 'debt';
   document.querySelectorAll('#dbTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === dbTab));
-  $('debtMain').style.display = dbTab === 'debt' ? '' : 'none'; $('survey').style.display = dbTab === 'survey' ? 'flex' : 'none'; $('fund').style.display = dbTab === 'fund' ? 'flex' : 'none'; $('budget').style.display = dbTab === 'budget' ? 'flex' : 'none';
-  if (dbTab === 'budget') return typeof renderBudget === 'function' ? renderBudget() : undefined;
-  if (dbTab === 'fund') return typeof renderFund === 'function' ? renderFund() : undefined;
+  $('debtMain').style.display = dbTab === 'debt' ? '' : 'none'; $('survey').style.display = dbTab === 'survey' ? 'flex' : 'none';
   if (dbTab === 'survey') return typeof renderSurvey === 'function' ? renderSurvey() : undefined;
   renderDebtMain();
 }

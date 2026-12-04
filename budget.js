@@ -1,4 +1,4 @@
-// 사후관리 > 예산편성 기초자료 — 엑셀 「예산편성기초자료」(2025년도 시트 + 예산검토서식)의 구조·수식을 화면으로 옮긴 것.
+// 경영기획 > 예산편성 — 엑셀 「예산편성기초자료」(2025년도 시트 + 예산검토서식)의 구조·수식을 화면으로 옮긴 것.
 // 본점·지점 담당자가 같은 화면에서 각자 과목의 [전년 예산 · 전년 11월말 잔액 · 새해 예산]을 입력하면(칸마다 바로 저장·실시간 반영),
 // 총괄에서 합산·조달=운용 균형·상환준비예치금(예수금×10%)·본지점자금·분담금(예금자보호·농신보·서민금융 출연금, 본지점·자금수수 이자)을 자동 계산한다.
 // 엑셀 수식 대응:
@@ -219,7 +219,7 @@ async function loadBudget(){
     await bgLoadYear();
     bgLoaded = true;
   } finally { bgLoading = false; }
-  if (typeof divn !== 'undefined' && divn === 'debt' && typeof dbTab !== 'undefined' && dbTab === 'budget') renderBudget();
+  if (typeof divn !== 'undefined' && divn === 'plan' && typeof plTab !== 'undefined' && plTab === 'budget') renderBudget();
 }
 async function bgLoadYear(){
   bgVals = new Map(); bgSubmit = []; bgSetDraft = null; bgItemsCache = null; if (!bgYear) return;
@@ -299,7 +299,7 @@ function bgRefreshSoon(){ clearTimeout(bgRefT); bgRefT = setTimeout(() => { if (
 // ---------- 화면 ----------
 function renderBudget(){
   const el = $('budget'); if (!el) return;
-  if (!bgCanView()){ el.innerHTML = '<div class="bgsec">예산편성 기초자료를 볼 권한이 없어요.</div>'; return; }
+  if (!bgCanView()){ el.innerHTML = '<div class="bgsec">예산편성을 볼 권한이 없어요.</div>'; return; }
   if (!bgLoaded){ el.innerHTML = '<div class="bgsec muted">불러오는 중…</div>'; loadBudget(); return; }
   if (!el.dataset.ready){ el.dataset.ready = '1'; bgWire(el); }
   // 다른 화면 갱신(실시간 알림 등)으로 다시 그려질 때, 입력 중인 칸이 있으면 계산값만 갱신 (입력 내용·커서 유지)
@@ -311,7 +311,7 @@ function renderBudget(){
   if (bgTab === 'set' && !adm) bgTab = 'sum';
   if (!cur){
     const ny = bgDefaultYear();
-    el.innerHTML = `<div class="bgsec"><h3>📑 예산편성 기초자료</h3><div style="font-size:14px;line-height:1.7">아직 만든 편성연도가 없어요.${adm ? '' : ' 관리자가 편성연도를 만들면 입력할 수 있어요.'}</div>
+    el.innerHTML = `<div class="bgsec"><h3>📑 예산편성</h3><div style="font-size:14px;line-height:1.7">아직 만든 편성연도가 없어요.${adm ? '' : ' 관리자가 편성연도를 만들면 입력할 수 있어요.'}</div>
       ${adm ? `<div class="dbline" style="margin-top:12px"><button class="btn primary" data-a="newyear" data-y="${ny}">＋ ${ny}년 예산편성 시작</button></div>` : ''}</div>`;
     return;
   }
@@ -893,7 +893,7 @@ async function bgExport(){
   try { await bgXlsxLib(); } catch (x){ return alert(x.message); }
   const L = bgLabels(), a = bgCalc('prev'), n = bgCalc('nov'), b = bgCalc('plan'), items = bgItems(), wb = XLSX.utils.book_new();
   for (const sc of ['hq', 'br']){
-    const aoa = [[`${BG_SC[sc]} 과목별 예산편성 기초자료 (단위: 백만원)`], ['구분', '그룹', '상위 과목', '과목', L.prev, L.nov, '진도율', `${L.y} 예산`, '증감', '증감률', `${L.novShort} 대비`]];
+    const aoa = [[`${BG_SC[sc]} 과목별 예산편성 (단위: 백만원)`], ['구분', '그룹', '상위 과목', '과목', L.prev, L.nov, '진도율', `${L.y} 예산`, '증감', '증감률', `${L.novShort} 대비`]];
     BG_GROUPS.filter(G => G.sc.includes(sc)).forEach(G => {
       items.filter(it => it.sc === sc && it.g === G.g).forEach(it => { const p = bgCell(it, 'prev', a), v = bgCell(it, 'nov', n), q = bgCell(it, 'plan', b);
         aoa.push([G.side === 'src' ? '조달' : '운용', G.lab, it.sub, it.lab, p, v, p && v !== null ? v / p : null, q, q === null ? null : q - (p || 0), q !== null && p ? (q - p) / p : null, q !== null && v !== null ? q - v : null]); });
@@ -924,7 +924,7 @@ async function bgExport(){
   XLSX.utils.book_append_sheet(wb, ws, '총괄');
   { const w2 = XLSX.utils.aoa_to_sheet(bgPnlSheet()); w2['!cols'] = [{ wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 28 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 12 }]; XLSX.utils.book_append_sheet(wb, w2, '손익추정'); }
   wb.SheetNames.unshift(...wb.SheetNames.splice(wb.SheetNames.indexOf('총괄'), 1));   // 총괄을 맨 앞으로
-  XLSX.writeFile(wb, `예산편성기초자료_${L.y}.xlsx`);
+  XLSX.writeFile(wb, `예산편성_${L.y}.xlsx`);
 }
 
 // ---------- 보고서 인쇄 ----------
@@ -986,7 +986,7 @@ function bgPrint(){
     return `<div class="two"><div><h2>조 달</h2>${side(sc, 'src')}</div><div><h2>운 용</h2>${side(sc, 'use')}</div></div>
       <div class="note" style="margin-top:3px">${BG_SC[sc]} 조달 − 운용 : ${L.prev} ${bgS(bal(a))} · ${L.y} 예산 ${bgS(bal(b))}${sc === 'hq' ? ' (본점 조달에는 지점에서 넘어오는 본지점자금 포함)' : ' (지점의 남는 자금은 본지점자금으로 본점에 이전)'}</div>`; };
   const pages = [
-    ['예산편성 기초자료 · 요약', `<h2>점검 결과</h2><div class="ck">${ck.map(x => `<div>${x.lv === 'ok' ? '✓' : x.lv === 'bad' ? '✗' : '!'} ${esc(x.t)}</div>`).join('') || '-'}</div>
+    ['예산편성 · 요약', `<h2>점검 결과</h2><div class="ck">${ck.map(x => `<div>${x.lv === 'ok' ? '✓' : x.lv === 'bad' ? '✗' : '!'} ${esc(x.t)}</div>`).join('') || '-'}</div>
       ${bgHasTarget() ? `<h2>${L.y} 목표 대비 <small>(수신 = 예수금, 여신 = 상호금융대출)</small></h2>${bgTgtTable(true)}` : ''}
       <h2>예산검토서식 <small>(${L.y} 예산)</small></h2><table><colgroup><col style="width:8%"><col><col><col><col><col><col><col><col><col style="width:8%"></colgroup><tr><th rowspan="2">구분</th><th colspan="4">자금조달</th><th colspan="4">자금운용</th><th rowspan="2">검토</th></tr><tr><th>수신예산(A)</th><th>자금수수(B)</th><th>본지점자금(C)</th><th>조달자금계(D)</th><th>여신예산(E)</th><th>본지점자금(F)</th><th>여유자금운용(G)</th><th>운용자금계(H)</th></tr>${rv('본점', R.hq)}${rv('지점', R.br)}${rv('합계', T, 'tot')}</table>
       <div class="note">정책자금 차입 ${bgF(b.policy.bw)} / 정책자금대출 ${bgF(b.policy.pl)} (서식 밖 상계) · 상환준비예치금 ${bgF(b.res)} = 예수금 ${bgF(b.dep)} × ${s.reservePct}% · 여유자금운용(G) = 본점 대내·대외 예치, 지점 대외예치</div>`],
@@ -1004,9 +1004,9 @@ function bgPrint(){
   const N = pages.length, stamp = `${L.y}년 예산편성 · 잔액 기준일 ${esc(s.baseDate)} · 단위 : 백만원 · ${bgLocked() ? '확정' : '작성중'}`;
   const fit = `<script>(function(){function fit(){document.querySelectorAll('.page').forEach(function(p){var i=p.querySelector('.in');i.style.zoom='';var cs=getComputedStyle(p),max=p.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom),h=i.scrollHeight;if(h>max)i.style.zoom=Math.max(.55,(max-2)/h).toFixed(3);});}
     fit();window.addEventListener('load',fit);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);window.addEventListener('beforeprint',fit);})();<\/script>`;
-  const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>예산편성 기초자료 · ${scrName}</title>${link}<style>${css}</style></head><body class="bgp">
-  ${pages.map(([t, body], i) => `<section class="page"><div class="in"><div class="title"><div><div class="org">${esc(org)}</div><h1>${t}</h1></div><div class="sub">${stamp}<br>출력 ${esc(kstToday())}</div></div>${body}</div><div class="ft"><span>${esc(org)} 예산편성 기초자료 ${L.y}</span><span>${i + 1} / ${N}</span></div></section>`).join('')}
+  const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>예산편성 · ${scrName}</title>${link}<style>${css}</style></head><body class="bgp">
+  ${pages.map(([t, body], i) => `<section class="page"><div class="in"><div class="title"><div><div class="org">${esc(org)}</div><h1>${t}</h1></div><div class="sub">${stamp}<br>출력 ${esc(kstToday())}</div></div>${body}</div><div class="ft"><span>${esc(org)} 예산편성 ${L.y}</span><span>${i + 1} / ${N}</span></div></section>`).join('')}
   ${fit}</body></html>`;
-  if (typeof apPreview === 'function') apPreview(html, `예산편성 기초자료 · ${scrName}`, `예산편성기초자료_${L.y}_${scrName}`, true);
+  if (typeof apPreview === 'function') apPreview(html, `예산편성 · ${scrName}`, `예산편성_${L.y}_${scrName}`, true);
   else { const w = window.open('', '_blank'); w.document.write(html); w.document.close(); }
 }
