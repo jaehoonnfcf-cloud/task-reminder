@@ -378,6 +378,15 @@
   .blk-h{ background:transparent !important; border:0; padding:6px 6px 10px; font-size:16px; color:var(--ink); }
   .blk-h.other{ color:var(--muted); }
   .blk-empty{ background:#fff; border:0; border-radius:20px; box-shadow:var(--sh); margin-bottom:10px; }
+  /* 대출취급: 본점 / 지점 / 통합 구역 머리 (최상위 관리자가 본점·지점 내역을 나눠 보도록) */
+  .scope-h{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:18px 0 8px; padding:12px 18px; border-radius:16px; font-size:16.5px; font-weight:800; color:#fff; box-shadow:var(--sh); }
+  .scope-h:first-child{ margin-top:4px; }
+  .scope-h .n{ font-weight:700; font-size:13px; background:rgba(255,255,255,.22); padding:2px 10px; border-radius:99px; }
+  .scope-h .amt{ margin-left:auto; font-size:13.5px; font-weight:700; opacity:.95; }
+  .scope-h.sc-본점{ background:#1e40af; } .scope-h.sc-지점{ background:#166534; } .scope-h.sc-미지정{ background:#7a7f8a; }
+  .scope-blk{ padding-left:10px; border-left:4px solid transparent; margin-bottom:6px; }
+  .scope-blk.sc-본점{ border-left-color:#bcd0f7; } .scope-blk.sc-지점{ border-left-color:#bde5c8; } .scope-blk.sc-미지정{ border-left-color:#d6d8dd; }
+  @media (max-width:760px){ .scope-h{ font-size:15px; padding:10px 14px; } .scope-h .amt{ font-size:12.5px; margin-left:0; width:100%; } .scope-blk{ padding-left:6px; } }
   .trow{ background:#fff; border:0; border-radius:22px; box-shadow:var(--sh); margin-bottom:12px; padding:16px 26px; min-height:64px; transition:box-shadow .15s, transform .15s; }
   .trow:hover{ background:#fff; box-shadow:var(--sh-hover); transform:translateY(-1px); }
   .tt{ font-size:16.5px; letter-spacing:-.02em; }
@@ -1091,6 +1100,19 @@
   const canAct = (t) => canWrite(taskDiv(t));                       // 등록·수정·단계수정 권한
   const ownerOrAdmin = (t) => t.created_by === me || isAdmin();     // 담당자 구성 변경 / 삭제
   const isMine = (t) => t.work_task_assignees.some(a => a.email === me);
+  // 대출취급 목록을 본점 → 지점 → 통합(기타) 구역으로 나눈다. view = 화면에 그릴 건, all = 건수·금액 집계용 전체, body(viewPart, allPart) = 구역 안 내용
+  // 대출취급에는 통합이 없다. 본점·지점이 아닌 건(예전 자료 등)이 혹시 있으면 맨 아래 '미지정'으로만 보여 준다.
+  const SCOPE_ORDER = [['본점', '🏢 본점'], ['지점', '🏬 지점'], ['미지정', '⚠ 본점·지점 미지정']];
+  const scopeKey = (t) => t.scope === '본점' || t.scope === '지점' ? t.scope : '미지정';
+  function scopeBlocks(view, all, body, emptyMsg){
+    const keys = SCOPE_ORDER.filter(([k]) => k === '미지정' ? fScope === 'all' && all.some(t => scopeKey(t) === k) : (fScope === 'all' || fScope === k));
+    return keys.map(([k, label]) => {
+      const a = all.filter(t => scopeKey(t) === k), v = view.filter(t => scopeKey(t) === k);
+      const amt = a.reduce((s, t) => s + (Number(t.loan_amount) || 0), 0);
+      return `<div class="scope-h sc-${k}">${label}<span class="n">${a.length}건</span>${amt ? `<span class="amt">대출금액 ${amt.toLocaleString('ko-KR')}백만원${amt >= 100 ? ` (${(amt / 100).toLocaleString('ko-KR', { maximumFractionDigits: 2 })}억)` : ''}</span>` : ''}</div>`
+        + `<div class="scope-blk sc-${k}">${v.length ? body(v, a) : `<div class="blk-empty">${a.length ? '이 화면에 표시할 건이 없어요. 아래 “더 보기”를 눌러주세요.' : esc(emptyMsg)}</div>`}</div>`;
+    }).join('');
+  }
   // 공통업무는 담당자별로 ① 확인 → ② 완료 두 단계. 0=미확인 1=확인함 2=완료
   const asgStage = (a) => a.done_at ? 2 : a.confirmed_at ? 1 : 0;
   const needAck = (t) => t.task_type !== 'loan' && isOpen(t) && t.work_task_assignees.some(a => a.email === me && asgStage(a) === 0);   // 내가 아직 확인 안 한 업무 = 확인목록
@@ -1134,6 +1156,11 @@
     const divTasks = tasks.filter(t => taskDiv(t) === divn);
 
     renderLoanDash(divn === 'credit' ? divTasks : null);
+    { // 대출취급에는 통합이 없으므로 구분 필터에서 '통합'을 숨긴다
+      const ss = $('scopeSel'), ot = ss.querySelector('option[value="통합"]'), oa = ss.querySelector('option[value="all"]'), cr = divn === 'credit';
+      ot.hidden = ot.disabled = cr; oa.textContent = cr ? '본점·지점' : '본점·지점·통합';
+      if (cr && fScope === '통합'){ fScope = 'all'; ss.value = 'all'; }
+    }
     renderSummary(divn, divTasks);
     // 요약 타일 (이 업무구분 전체 기준)
     const open = divTasks.filter(isOpen);
@@ -1163,8 +1190,11 @@
       const rows = divTasks.filter(t => !isOpen(t) && (effType === 'all' || (effType === 'loan') === (t.task_type === 'loan')) && (fScope === 'all' || t.scope === fScope) && (!mine || isMine(t))
         && (!q || [t.title, t.detail, t.directed_by, t.collateral].some(v => (v || '').toLowerCase().includes(q)))).sort((a, b) => doneAtOf(b).localeCompare(doneAtOf(a)) || b.id - a.id);
       const view = closedAll ? rows : rows.slice(0, 100);
-      let cur = '', html = '';
-      view.forEach(t => { const d = kstDay(doneAtOf(t)), m = d ? `${d.slice(0, 4)}년 ${+d.slice(5, 7)}월` : '완료일 없음'; if (m !== cur){ cur = m; html += `<div class="sec-h done">📅 ${m}<span class="n">${rows.filter(r => { const x = kstDay(doneAtOf(r)); return (x ? `${x.slice(0, 4)}년 ${+x.slice(5, 7)}월` : '완료일 없음') === m; }).length}</span></div>`; } html += rowHtml(t, true); });
+      const monthOf = (t) => { const x = kstDay(doneAtOf(t)); return x ? `${x.slice(0, 4)}년 ${+x.slice(5, 7)}월` : '완료일 없음'; };
+      const byMonth = (vw, all) => { let cur = '', h = ''; vw.forEach(t => { const m = monthOf(t); if (m !== cur){ cur = m; h += `<div class="sec-h done">📅 ${m}<span class="n">${all.filter(r => monthOf(r) === m).length}</span></div>`; } h += rowHtml(t, true); }); return h; };
+      let html = '';
+      if (divn === 'credit') html = scopeBlocks(view, rows, (vw, all) => byMonth(vw, all), '완료된 대출 건이 없어요.');   // 대출취급: 본점 → 지점 → 통합 순으로 나눠서
+      else html = byMonth(view, rows);
       if (!closedAll && rows.length > 100) html += `<button class="btn" id="closedMore" style="margin:14px auto;display:block">더 보기 (${rows.length - 100}건 남음)</button>`;
       $('list').innerHTML = html || `<div class="blk-empty">${q || mine || fScope !== 'all' ? '조건에 맞는 완료 내역이 없어요.' : '아직 완료된 업무가 없어요. 업무를 완료하면 여기에 쌓여요.'}</div>`;
       return;
@@ -1184,6 +1214,18 @@
       if (items.length && items.every(t => t.task_type === 'loan')) items.sort((a, b) => loanSort === 'new' ? b.id - a.id : a.id - b.id);   // 대출진행: 과거순(기본) / 최신등록순
       return items.length ? `<div class="sec-h ${k}">${label}<span class="n">${items.length}</span></div>${items.map(t => rowHtml(t)).join('')}` : '';
     }).join('');
+    if (divn === 'credit'){   // 대출취급: 본점이 먼저 쭉, 그 아래 지점이 쭉 (구역 안에서는 협의 → 진행 → 실행 단계별)
+      const STG = [['c', '🤝 협의 · 1단계'], ['p', '🔧 진행 · 2~4단계'], ['x', '🏁 실행 · 5단계']];
+      const stgOf = (t) => { const ci = curIdx(t), n = stepsOf(t).length; return ci === 0 ? 'c' : ci < n - 1 ? 'p' : 'x'; };
+      const byStage = (arr) => {
+        const loansA = arr.filter(t => t.task_type === 'loan' && isOpen(t)), etc = arr.filter(t => !loansA.includes(t));
+        const srt = (a) => a.sort((x, y) => loanSort === 'new' ? y.id - x.id : x.id - y.id);
+        return STG.map(([k, label]) => { const items = srt(loansA.filter(t => stgOf(t) === k)); return items.length ? `<div class="sec-h prog">${label}<span class="n">${items.length}</span></div>${items.map(t => rowHtml(t)).join('')}` : ''; }).join('')
+          + (etc.length ? groups(etc) : '');
+      };
+      $('list').innerHTML = scopeBlocks(shown, shown, (a) => byStage(a), mine || fGrp || q ? '조건에 맞는 대출 건이 없어요.' : '진행 중인 대출 건이 없어요.');
+      return;
+    }
     const mineRows = shown.filter(isMine), otherRows = shown.filter(t => !isMine(t));
     let html = `<div class="blk-h">★ 내 업무<span class="n">${mineRows.length}</span></div>`
       + (mineRows.length ? groups(mineRows) : `<div class="blk-empty">${mine || fGrp || q ? '조건에 맞는 내 업무가 없어요.' : '내게 배정된 업무가 없어요.'}</div>`);
@@ -1826,6 +1868,7 @@
     else { const lo = t.task_type === 'loan'; $('fTitleLabel').textContent = lo ? '고객명' : '업무 내용'; $('fTitle').placeholder = lo ? '예: 홍길동' : ''; $('fLoanRow').style.display = lo ? 'block' : 'none'; $('fDue').parentElement.style.display = lo ? 'none' : ''; }
     $('fAmt').value = t && t.loan_amount != null ? Number(t.loan_amount).toLocaleString('ko-KR') : ''; $('fColl').value = t ? (t.collateral || '') : '';
     $('fRev').value = t ? (t.review_type || '') : ''; $('fBiz').value = t ? (t.biz_type || '') : ''; $('fCk').value = t ? (t.coll_kind || '') : ''; fSyncLoan(t ? t.coll_detail : ''); $('fCa').value = t ? (t.coll_area || '') : ''; $('fPv').value = t ? (t.preview_type || '') : ''; fSyncLoan(t ? t.coll_detail : '');
+    { const o = $('fScope').querySelector('option[value="통합"]'), cr = fdiv === 'credit' && !(t && t.scope === '통합'); o.hidden = o.disabled = cr; }   // 대출취급 등록·수정: 본점 / 지점만
     $('fScope').value = t ? (t.scope || '') : '';
     $('fTitle').value = t ? t.title : ''; $('fDetail').value = t ? (t.detail || '') : ''; fillRequesters(t ? t.directed_by : ''); $('fDue').value = t ? (t.due_date || '') : '';
     const cur = new Set(t ? t.work_task_assignees.map(a => a.email) : [me]);
@@ -1845,7 +1888,7 @@
     const title = $('fTitle').value.trim();
     const emails = [...document.querySelectorAll('#fAsg input:checked')].map(i => i.value);
     const scope = $('fScope').value;
-    if (!scope) return alert('본점 / 지점 / 통합 중 하나를 선택해주세요.');
+    if (!scope) return alert($('fScope').querySelector('option[value="통합"]').hidden ? '본점 / 지점 중 하나를 선택해주세요.' : '본점 / 지점 / 통합 중 하나를 선택해주세요.');
     if (!title || !emails.length) return alert('내용과 담당자를 입력해주세요.');
     const patch = { title, detail: $('fDetail').value.trim() || null, scope, directed_by: $('fBy').value || null, due_date: $('fDue').value || null };
     const isLoanForm = formMode === 'edit' ? byId(editId) && byId(editId).task_type === 'loan' : $('fType').value === 'loan';
