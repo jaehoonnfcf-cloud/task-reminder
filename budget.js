@@ -383,8 +383,8 @@ function bgContribHtml(sc){
   const L = bgLabels();
   return `<div class="bgsec"><h3>🧾 ${sc === 'all' ? '분담금 · 대손충당금 · 내부이자 (본점+지점)' : `${BG_SC[sc]} 분담금 · 대손충당금 · 내부이자`} <small>(백만원 · 출연금 요율은 ⚙ 설정 · 충당금 요율은 아래에서 입력 · 내부금리는 💹 손익구조)</small></h3>
     <div class="bgsc" data-ctb="ctb" data-sc="${sc}">${bgContribT(sc, 'ctb')}</div>
-    <h4 class="bgph" style="margin-top:14px;letter-spacing:0">🛡 대손충당금 <small>(자동 = 대출 증가분 × 요율 · 추가 = 금액 × 요율)</small></h4>${bgProvHtml(sc)}
-    <h4 class="bgph" style="margin-top:14px;letter-spacing:0">🔁 내부이자</h4><div class="bgsc" data-ctb="int" data-sc="${sc}">${bgContribT(sc, 'int')}</div></div>`;
+    <h4 class="bgph" style="margin-top:14px;letter-spacing:0">🛡 대손충당금 <small>(단위 : 백만원 · 자동 = 대출 증가분 × 요율 · 추가 = 금액 × 요율)</small></h4>${bgProvHtml(sc)}
+    <h4 class="bgph" style="margin-top:14px;letter-spacing:0">🔁 내부이자 <small>(단위 : 백만원)</small></h4><div class="bgsc" data-ctb="int" data-sc="${sc}">${bgContribT(sc, 'int')}</div></div>`;
 }
 function bgContribT(sc, part){
   const L = bgLabels(), r = bgRatesEff(), a = bgCalc('prev'), b = bgCalc('plan');
@@ -409,14 +409,16 @@ function bgContribT(sc, part){
 // 대손충당금 표 (입력칸은 그대로, 계산값은 data-o 로 갱신)
 function bgProvHtml(sc){
   const L = bgLabels(), all = sc === 'all', can = !all && bgCanEdit(sc), o = (k) => `data-o="pv.${sc}.${k}"`;
-  const inp = (key, col, rate) => { const v = bgV(key, col); return can ? `<input class="bgi${rate ? ' bgr' : ''}" data-k="${key}" data-c="${col}" data-sc="${sc}" inputmode="decimal" placeholder="${rate ? '%' : ''}" value="${v === null ? '' : rate ? v : bgF(v, v % 1 ? 2 : 0)}" />` : `<span>${v === null ? '' : rate ? bgPct2(v) : bgF(v)}</span>`; };
+  const inp = (key, col, rate) => { const v = bgV(key, col); return can ? `<input class="bgi${rate ? ' bgr' : ''}" data-k="${key}" data-c="${col}" data-sc="${sc}" inputmode="decimal" placeholder="${rate ? '%' : '백만원'}"${!rate && bgUnitOdd(key, v) ? ' title="원 단위로 입력된 것 같아요 — 칸을 눌렀다 나오면 백만원으로 바꿀 수 있어요" style="background:#fdecec;border-color:#d93b2b"' : ''} value="${v === null ? '' : rate ? v : bgF(v, v % 1 ? 2 : 0)}" />` : `<span>${v === null ? '' : rate ? bgPct2(v) : bgF(v)}</span>`; };
   const rows = [`<tr><td>대출 증가분 충당금 <span class="bgauto">자동</span><div class="sb" ${o('gd')}></div></td><td ${o('g')}></td><td>${all ? `<span ${o('ar')}></span>` : inp(`${sc}.pv.ar`, 'plan', 1)}</td><td></td><td ${o('auto')}></td><td></td></tr>`,
     ...BG_PV.map(([k, lab]) => `<tr><td>${lab} <span class="bgauto" style="background:#fff3d6;color:#7a4500">수기</span><div class="sb">${k === 'od' ? '연체채권 금액 × 요율' : '건전성 재분류(요주의·고정 이하 등) 금액 × 요율'}</div></td><td>${all ? `<span ${o(k + 'a')}></span>` : inp(`${sc}.pv.${k}`, 'plan')}</td><td>${all ? '' : inp(`${sc}.pv.${k}r`, 'plan', 1)}</td><td></td><td ${o(k)}></td><td></td></tr>`),
     `<tr class="tot"><td>대손충당금 합계</td><td></td><td></td><td>${all ? `<span ${o('pt')}></span>` : inp(`${sc}.pv.tot`, 'prev')}</td><td ${o('tot')}></td><td ${o('d')}></td></tr>`,
     `<tr class="drv"><td>출연금 + 대손충당금</td><td></td><td></td><td ${o('ga')}></td><td ${o('gb')}></td><td ${o('gd2')}></td></tr>`];
-  return `<div class="bgsc"><table class="bgt" style="min-width:720px"><tr><th>항목</th><th>기준금액</th><th>요율(%)</th><th>${L.prev} 기준</th><th>${L.y} 예산 기준</th><th>증감</th></tr>${rows.join('')}</table></div>
-    <div class="bghint">자동분은 늘어난 대출에만 적용(줄면 0). ${L.prev} 기준 칸에는 전년 대손충당금 전입액을 넣으면 비교돼요${all ? ' — 본점·지점 화면에서 입력' : ''}.</div>`;
+  return `<div class="bgsc"><table class="bgt" style="min-width:720px"><tr><th>항목</th><th>기준금액<br><small>(백만원)</small></th><th>요율(%)</th><th>${L.prev} 기준</th><th>${L.y} 예산 기준</th><th>증감</th></tr>${rows.join('')}</table></div>
+    <div class="bghint">금액은 모두 <b>백만원</b> 단위로 입력해요 (예: 10억 원 → 1,000). 자동분은 늘어난 대출에만 적용(줄면 0). ${L.prev} 기준 칸에는 전년 대손충당금 전입액을 넣으면 비교돼요${all ? ' — 본점·지점 화면에서 입력' : ''}.</div>`;
 }
+// 금액 칸은 백만원. 충당금·기타손익 금액이 100만 이상(=1조 원)·일반 과목이 1억 이상(=100조 원)이면 원 단위로 넣은 것으로 봄
+const bgUnitOdd = (key, v) => v !== null && v !== undefined && Math.abs(v) >= (/\.(pv|pn)\./.test(key || '') ? 1e6 : 1e8);
 const bgPct2 = (v) => (v === null || v === undefined ? '' : `${Number(v)}%`);
 function bgProvRefresh(el){
   el.querySelectorAll('[data-ctb]').forEach(x => { x.innerHTML = bgContribT(x.dataset.sc, x.dataset.ctb); });
@@ -710,7 +712,13 @@ function bgWire(el){
   });
   el.addEventListener('focusout', (e) => {   // 칸을 떠나면 숫자 모양(쉼표)으로 정리하고 바로 저장
     const t = e.target; if (!t.classList || !t.classList.contains('bgi')) return;
-    const v = bgParse(t.value); if (Number.isNaN(v)) return; t.value = v === null ? '' : bgF(v, v % 1 ? 2 : 0);
+    let v = bgParse(t.value); if (Number.isNaN(v)) return;
+    if (!t.classList.contains('bgr') && bgUnitOdd(t.dataset.k, v)){   // 원 단위로 넣은 값 → 백만원으로
+      const m = Math.round((v / 1e6) * 100) / 100;
+      if (confirm(`${bgF(v)} 은(는) 원 단위로 보여요.\n이 화면의 금액 단위는 백만원이에요.\n\n${bgF(v)} 원 → ${bgF(m, m % 1 ? 2 : 0)} 백만원으로 바꿀까요?`)){ v = m; bgQueue(t.dataset.k, t.dataset.c, t.dataset.sc, v); bgRefresh(); }
+    }
+    t.style.background = t.style.borderColor = ''; t.removeAttribute('title');
+    t.value = v === null ? '' : bgF(v, v % 1 ? 2 : 0);
     const k = `${t.dataset.k}|${t.dataset.c}`; if (bgPending.has(k)){ clearTimeout(bgPending.get(k)); bgSaveCell(t.dataset.k, t.dataset.c, t.dataset.sc, v); }
   });
   el.addEventListener('keydown', (e) => {   // Enter / ↑↓ 로 같은 열의 위·아래 칸 이동
