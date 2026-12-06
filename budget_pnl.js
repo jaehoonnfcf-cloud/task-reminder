@@ -156,10 +156,10 @@ function bgPnlTables(sc){
     return h + '</table>';
   };
   const oth = (k, lab, hint) => { const key = `${sc}.pn.${k}`, v = bgV(key, 'plan'), pv = bgV(key, 'prev');
-    return `<tr><td>${lab} <span class="sb">${hint}</span></td><td>${can ? `<input class="bgi" data-k="${key}" data-c="plan" data-sc="${sc}" inputmode="decimal" value="${v === null ? '' : bgF(v, v % 1 ? 2 : 0)}" />` : bgF(v)}</td><td>${can ? `<input class="bgi" data-k="${key}" data-c="prev" data-sc="${sc}" inputmode="decimal" value="${pv === null ? '' : bgF(pv, pv % 1 ? 2 : 0)}" />` : bgF(pv)}</td></tr>`; };
+    return `<tr><td>${lab} <span class="sb">${hint}</span></td><td>${can ? `<input class="bgi" data-k="${key}" data-c="plan" data-sc="${sc}" inputmode="decimal" placeholder="백만원" value="${v === null ? '' : bgF(v, v % 1 ? 2 : 0)}" />` : bgF(v)}</td><td>${can ? `<input class="bgi" data-k="${key}" data-c="prev" data-sc="${sc}" inputmode="decimal" placeholder="백만원" value="${pv === null ? '' : bgF(pv, pv % 1 ? 2 : 0)}" />` : bgF(pv)}</td></tr>`; };
   return `<div class="bgsec"><h3>${BG_SC[sc]} 과목별 금리 <small>(금리를 넣으면 위 손익·진단이 바로 바뀌어요 · 엑셀에서 여러 줄 붙여넣기 가능)</small></h3>
       <div class="bgpw"><div class="bgsc"><h4 class="bgph">조 달 <small>→ 비용</small></h4>${side('src')}</div><div class="bgsc"><h4 class="bgph">운 용 <small>→ 수익</small></h4>${side('use')}</div></div></div>
-    <div class="bgsec"><h3>기타 영업수익 · 비용 <small>(선택 · 이자 외 수수료수익, 기타 영업비용 등 — 연간 금액)</small></h3><div class="bgsc"><table class="bgt" style="min-width:0;max-width:640px"><tr><th>항목</th><th>${L.y}</th><th>${L.prevY}</th></tr>
+    <div class="bgsec"><h3>기타 영업수익 · 비용 <small>(선택 · 단위 : 백만원 · 이자 외 수수료수익, 기타 영업비용 등 — 연간 금액)</small></h3><div class="bgsc"><table class="bgt" style="min-width:0;max-width:640px"><tr><th>항목</th><th>${L.y}</th><th>${L.prevY}</th></tr>
       ${oth('oi', '기타 영업수익', '수수료수익 등')}${oth('oc', '기타 영업비용', '이자 외 사업비용')}</table></div></div>`;
 }
 // 합산: 과목군별 표 + 본점·지점 비교
