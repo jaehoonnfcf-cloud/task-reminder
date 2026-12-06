@@ -109,13 +109,11 @@ function bgPnlDiag(p, max = 4){
 // ---------- 화면 ----------
 function bgPnlHtml(){
   const L = bgLabels(), s = bgSet();   // 손익구조 탭은 본점 + 지점 합산 전용 — 본점·지점 손익과 과목별 금리는 각 입력 화면에서
-  const tabs = `<span class="bgtabs"><button data-tab="hq">🏢 본점 손익 →</button><button data-tab="br">🏬 지점 손익 →</button></span>`;
   const basis = s.pnlBasis === 'mid' ? `평잔 = (${L.novShort} 잔액 + ${L.y} 예산) ÷ 2` : `평잔 = ${L.y} 예산 잔액`;
-  return `<div class="bgsec"><h3>💹 손익구조 · 합산 <small>(추정 · 백만원 · ${basis})</small><span style="flex:1"></span>${tabs}</h3>
-      <div class="bghint" style="margin-top:0">조달 과목은 <b>평잔 × 금리 = 이자비용</b>, 운용 과목은 <b>평잔 × 금리 = 이자수익</b>. 순이자이익에서 출연금·대손충당금을 빼고 기타 수익·비용을 더하면 <b>사업총이익(추정)</b>이에요.
-      <b>10억당 기여</b>는 그 과목을 10억 늘렸을 때(남는 자금은 기준금리로 굴린다고 보고) 1년 이익이 얼마나 바뀌는지예요 — 플러스가 클수록 늘릴 과목, 마이너스면 줄이거나 금리를 다시 볼 과목.</div></div>
-    <div id="bgPnlOut"></div>
-    <div id="bgPnlAll"></div>`;
+  return `<div class="bgsec bgpnlh"><h3>💹 손익구조 · 본점 + 지점 <small>추정 · 백만원 · ${basis}</small><span style="flex:1"></span><span class="bgtabs"><button data-tab="hq">🏢 본점 손익·금리 →</button><button data-tab="br">🏬 지점 손익·금리 →</button></span></h3>
+      <details class="bghelp"><summary>계산 방법 보기</summary><div class="bghint" style="margin-top:4px">조달 과목은 <b>평잔 × 금리 = 이자비용</b>, 운용 과목은 <b>평잔 × 금리 = 이자수익</b>. 순이자이익 − 출연금 − 대손충당금 + 기타 수익·비용 = <b>사업총이익(추정)</b>.
+      <b>10억당 기여</b> = 그 과목을 10억 늘렸을 때(남는 자금은 기준금리로 굴린다고 보고) 1년 이익 변화 — 플러스가 클수록 늘릴 과목, 마이너스면 줄이거나 금리를 다시 볼 과목. 본지점 이자는 지점 수익 = 본점 비용이라 합산에서 상계돼요.</div></details></div>
+    <div id="bgPnlOut"></div>`;
 }
 function bgPnlKpis(p, pa){
   const L = bgLabels(), kpi = (k, v, d, cls = '') => `<div class="${cls}"><div class="k">${k}</div><div class="v">${v}</div><div class="d">${d}</div></div>`;
@@ -124,7 +122,6 @@ function bgPnlKpis(p, pa){
     ${kpi('사업총이익 (추정)', bgF(p.gross, 0), `${L.prev} 기준 ${bgF(pa.gross, 0)} · ${bgS(p.gross - pa.gross, 0)}`, p.gross < 0 ? 'bad' : 'okk')}
     ${kpi('예대금리차', p.loanR !== null && p.depR !== null ? `${(p.loanR - p.depR).toFixed(2)}%p` : '-', `대출 ${bgPct(p.loanR)} · 예금 ${bgPct(p.depR)}`)}</div>`;
 }
-function bgPnlOutHtml(sc){ const p = bgPnl(sc); return bgPnlKpis(p, bgPnl(sc, 'prev')) + bgPnlChartsHtml(sc, p); }
 function bgPnlChartsHtml(sc, p = bgPnl(sc)){
   const L = bgLabels(), d = bgPnlDiag(p);
   return `<div class="bgtwo"><div class="bgsec"><h3>수익 → 비용 → 사업총이익 <small>(${BG_PNL_SC[sc]} · ${L.y})</small></h3><div class="bgchart">${bgWaterfall(p)}</div></div>
@@ -166,15 +163,12 @@ function bgScopePnlRefresh(sc){
     const eff = bgRatesEff(m[2] === 'prate' ? 'prev' : 'plan'), kk = Object.keys(BG_INT).find(z => BG_INT[z] === m[1]), v = bgV(m[1], m[2]) ?? (kk ? bgN(eff[kk]) : null); x.textContent = v === null ? '' : bgPct(v); });
 }
 // 합산: 과목군별 표 + 본점·지점 비교
-function bgPnlAllHtml(){
-  const L = bgLabels(), P = { hq: bgPnl('hq'), br: bgPnl('br'), all: bgPnl('all') }, A = bgPnl('all', 'prev');
+function bgPnlAllHtml(P = { hq: bgPnl('hq'), br: bgPnl('br'), all: bgPnl('all') }){
+  const L = bgLabels();
   const gt = (sd) => `<table class="bgt bgpt"><tr><th>과목군</th><th>평잔</th><th>평균 금리</th><th>${sd === 'src' ? '이자비용' : '이자수익'}</th><th>비중</th><th>기준 대비</th></tr>
     ${P.all.groups.filter(G => G.side === sd).map(G => `<tr><td>${esc(G.lab)}</td><td>${bgF(G.bal)}</td><td>${bgPct(G.rate)}</td><td><b>${bgF(G.amt, 1)}</b></td><td class="mut">${(G.share * 100).toFixed(1)}%</td><td class="${G.spread === null ? '' : G.spread >= 0 ? 'pos' : 'neg'}">${bgPp(G.spread)}</td></tr>`).join('')}
     <tr class="tot"><td>합계</td><td>${bgF(sd === 'src' ? P.all.srcBal : P.all.useBal)}</td><td>${bgPct(sd === 'src' ? P.all.costR : P.all.yieldR)}</td><td>${bgF(sd === 'src' ? P.all.exp : P.all.inc, 1)}</td><td>100%</td><td></td></tr></table>`;
-  return `<div class="bgsec"><h3>과목군별 수익 · 비용 <small>(본점 + 지점 · 본지점자금은 내부 거래라 합산에서 상계)</small></h3>
-      <div class="bgpw"><div class="bgsc"><h4 class="bgph">조 달 <small>→ 비용</small></h4>${gt('src')}</div><div class="bgsc"><h4 class="bgph">운 용 <small>→ 수익</small></h4>${gt('use')}</div></div></div>
-    <div class="bgsec"><h3>본점 · 지점 손익 비교 <small>(백만원)</small></h3>${bgPnlCompare(P, A)}
-      <div class="bghint">본지점 이자는 지점 수익 = 본점 비용이라 합산에서는 0이 돼요 — 본점 + 지점 사업총이익 = 합산 사업총이익. 과목별 금리는 🏢 본점 · 🏬 지점 입력 화면에서 넣어요.</div></div>`;
+  return bgFoldBox('p-grp', '📋 과목군별 수익 · 비용', '평잔 · 평균 금리 · 이자 · 기준금리 대비', `<div class="bgpw"><div class="bgsc"><h4 class="bgph">조 달 <small>→ 비용</small></h4>${gt('src')}</div><div class="bgsc"><h4 class="bgph">운 용 <small>→ 수익</small></h4>${gt('use')}</div></div>`, true);
 }
 function bgPnlCompare(P, A, print){
   const L = bgLabels(), ib = (p) => (p.sc === 'all' ? 0 : (p.groups.find(G => G.g === 'ib') || { amt: 0 }).amt * (p.sc === 'hq' ? -1 : 1));
@@ -189,14 +183,15 @@ function bgPnlCompare(P, A, print){
 function bgPnlSumHtml(){
   const P = { hq: bgPnl('hq'), br: bgPnl('br'), all: bgPnl('all') }, A = bgPnl('all', 'prev');
   if (!P.all.inc && !P.all.exp) return `<div class="bgsec"><h3>💹 손익구조 (추정)</h3><div class="bghint" style="margin-top:0">과목별 금리를 넣으면 이자수익·이자비용·사업총이익이 여기에 나와요. <button class="btn small" data-tab="pnl">💹 손익구조로 →</button></div></div>`;
-  const d = bgPnlDiag(P.all, 3);
-  return `<div class="bgsec"><h3>💹 손익구조 (추정) <small>(평잔 × 금리)</small><span style="flex:1"></span><button class="btn small" data-tab="pnl">자세히 →</button></h3>${bgPnlKpis(P.all, A)}<div style="height:10px"></div>${bgPnlCompare(P, A)}<div style="height:6px"></div>${d.html}</div>`;
+  return `<div class="bgsec"><h3>💹 손익 (추정) <small>평잔 × 금리 · 본점 + 지점</small><span style="flex:1"></span><button class="btn small" data-tab="pnl">그래프 · 진단 →</button></h3>${bgPnlKpis(P.all, A)}<div style="height:10px"></div>${bgPnlCompare(P, A)}</div>`;
 }
 // 계산값 갱신 (입력칸 유지)
 function bgPnlRefresh(){
   const el = $('budget'); if (!el || bgTab !== 'pnl') return;
-  const out = $('bgPnlOut'); if (out) out.innerHTML = bgPnlOutHtml('all');
-  const x = $('bgPnlAll'); if (x) x.innerHTML = bgPnlAllHtml();
+  const out = $('bgPnlOut'); if (!out) return;
+  const P = { hq: bgPnl('hq'), br: bgPnl('br'), all: bgPnl('all') }, A = bgPnl('all', 'prev');
+  out.innerHTML = `${bgPnlKpis(P.all, A)}<div class="bgsec"><h3>🏢 본점 · 🏬 지점 손익 비교 <small>백만원 · 본점 + 지점 = 합산</small></h3>${bgPnlCompare(P, A)}</div>
+    ${bgPnlChartsHtml('all', P.all)}${bgPnlAllHtml(P)}`;
 }
 
 // 인쇄용 한 쪽
