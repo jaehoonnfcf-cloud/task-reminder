@@ -195,12 +195,12 @@ function bgPnlRefresh(){
 }
 
 // 인쇄용 한 쪽
-function bgPnlPrint(sc = 'all', part = 'sum'){
-  if (sc !== 'all') return bgPnlPrintScope(sc, part);
+function bgPnlPrint(sc = 'all'){
+  if (sc !== 'all') return bgPnlPrintScope(sc);
   return bgPnlPrintAll();
 }
 // 본점 / 지점 손익 한 쪽: 요약 + 흐름 그래프 + 과목별 금리·이자 + 진단
-function bgPnlPrintScope(sc, part){
+function bgPnlPrintScope(sc){
   const L = bgLabels(), p = bgPnl(sc), a = bgPnl(sc, 'prev'), d = bgPnlDiag(p, 4);
   const ibAmt = (q) => (q.groups.find(G => G.g === 'ib') || { amt: 0 }).amt;
   const sumRows = [['이자수익', (q) => q.inc], ['이자비용', (q) => -q.exp], ['순이자이익', (q) => q.nii, 'sub'], [`└ 본지점 이자 (${sc === 'hq' ? '비용' : '수익'})`, (q) => ibAmt(q) * (sc === 'hq' ? -1 : 1)], ['출연금', (q) => -q.contrib], ['대손충당금', (q) => -q.prov], ['기타 수익 − 비용', (q) => q.oi - q.oc], ['사업총이익 (추정)', (q) => q.gross, 'tot']];
@@ -208,18 +208,8 @@ function bgPnlPrintScope(sc, part){
   const sumT = `<table><colgroup><col style="width:34%"><col><col><col></colgroup><tr><th>구분</th><th>${L.y}</th><th>${L.prevY} 기준</th><th>증감</th></tr>
     ${sumRows.map(([k, f, cls]) => `<tr class="${cls || ''}"><td class="l">${k}</td><td><b>${bgS(f(p), 1)}</b></td><td>${bgS(f(a), 1)}</td><td>${bgS(f(p) - f(a), 1)}</td></tr>`).join('')}
     ${rr.map(([k, f]) => `<tr><td class="l">${k}</td><td><b>${bgPct(f(p))}</b></td><td>${bgPct(f(a))}</td><td>${f(p) === null || f(a) === null ? '' : bgPp(f(p) - f(a))}</td></tr>`).join('')}</table>`;
-  const it = (sd) => { let h = `<table><colgroup><col style="width:34%"><col><col style="width:12%"><col><col style="width:9%"><col></colgroup><tr><th>과목</th><th>평잔</th><th>금리</th><th>${sd === 'src' ? '이자비용' : '이자수익'}</th><th>비중</th><th>10억당</th></tr>`;
-    const tot = sd === 'src' ? p.exp : p.inc;
-    p.groups.filter(G => G.side === sd).forEach(G => {
-      const rs = p.rows.filter(x => x.g === G.g && x.has);
-      if (G.g !== 'ib') rs.forEach(x => { h += `<tr><td class="l">${esc(x.lab)}</td><td>${bgF(x.bal)}</td><td>${x.rate === null ? '미입력' : bgPct(x.rate)}</td><td>${x.amt === null ? '' : bgF(x.amt, 1)}</td><td>${x.amt && tot ? ((x.amt / tot) * 100).toFixed(1) + '%' : ''}</td><td>${x.per10 === null ? '' : bgS(x.per10, 1)}</td></tr>`; });
-      h += `<tr class="${G.g === 'ib' ? 'drv' : 'sub'}"><td class="l">${G.g === 'ib' ? '본지점자금 (본점·지점 공통 금리)' : esc(G.lab) + ' 소계'}</td><td>${bgF(G.bal)}</td><td>${bgPct(G.rate)}</td><td>${bgF(G.amt, 1)}</td><td>${(G.share * 100).toFixed(1)}%</td><td>${G.spread === null ? '' : bgS(G.spread * 10, 1)}</td></tr>`;
-    });
-    return h + `<tr class="tot"><td class="l">합계</td><td>${bgF(sd === 'src' ? p.srcBal : p.useBal)}</td><td>${bgPct(sd === 'src' ? p.costR : p.yieldR)}</td><td>${bgF(tot, 1)}</td><td>100%</td><td></td></tr></table>`; };
   const li = (x) => `<div>· ${esc(x.lab)} ${x.rate.toFixed(2)}% → 10억당 연 ${bgS(x.per10, 1)}</div>`;
   const basis = bgSet().pnlBasis === 'mid' ? `평잔 = (${L.novShort} 잔액 + ${L.y} 예산) ÷ 2` : `평잔 = ${L.y} 예산 잔액`;
-  if (part === 'items') return `<div class="note" style="margin:0 0 3px">${BG_SC[sc]} 과목별 평잔 × 금리 · 10억당 = 그 과목을 10억 늘릴 때 1년 이익 변화 (기준금리 ${p.base === null || p.base === undefined ? '미정' : p.base.toFixed(2) + '%'})</div>
-    <div class="two"><div><h2>조달 → 비용</h2>${it('src')}</div><div><h2>운용 → 수익</h2>${it('use')}</div></div>`;
   return `<div class="note" style="margin:0 0 3px">${BG_SC[sc]} · 평잔 × 금리로 추정 (${basis}) · 기준금리 ${p.base === null || p.base === undefined ? '미정' : p.base.toFixed(2) + '%'} (${p.baseSrc || '-'}) · 10억당 = 그 과목을 10억 늘릴 때 1년 이익 변화</div>
     <div class="two"><div><h2>${BG_SC[sc]} 손익 요약</h2>${sumT}</div><div><h2>수익 → 비용 → 사업총이익</h2><div class="ch">${bgWaterfall(p, 560, 220)}</div></div></div>
     <div class="two"><div><h2>늘리면 이익이 커지는 것</h2><div class="ck" style="columns:1">${d.up.map(li).join('') || '-'}</div></div><div><h2>줄이거나 금리를 다시 볼 것</h2><div class="ck" style="columns:1">${d.dn.map(li).join('') || '-'}</div></div></div>
@@ -234,9 +224,9 @@ function bgPnlPrintAll(){
   const basis = bgSet().pnlBasis === 'mid' ? `평잔 = (${L.novShort} 잔액 + ${L.y} 예산) ÷ 2` : `평잔 = ${L.y} 예산 잔액`;
   return `<div class="note" style="margin:0 0 3px">평잔 × 금리로 추정 (${basis}) · 기준금리 ${P.all.base === null || P.all.base === undefined ? '미정' : P.all.base.toFixed(2) + '%'} (${P.all.baseSrc || '-'}) · 본지점 이자는 합산에서 상계</div>
     <div class="two"><div><h2>본점 · 지점 손익 비교</h2>${bgPnlCompare(P, A, true)}</div><div><h2>수익 → 비용 → 사업총이익 <small>(합산)</small></h2><div class="ch">${bgWaterfall(P.all, 560, 200)}</div></div></div>
-    <div class="two"><div><h2>조달 → 비용 <small>(과목군)</small></h2>${gt('src')}</div><div><h2>운용 → 수익 <small>(과목군)</small></h2>${gt('use')}</div></div>
     <div class="two"><div><h2>늘리면 이익이 커지는 것</h2><div class="ck" style="columns:1">${d.up.map(li).join('') || '-'}</div></div><div><h2>줄이거나 금리를 다시 볼 것</h2><div class="ck" style="columns:1">${d.dn.map(li).join('') || '-'}</div></div></div>
-    <div class="note">${d.notes.map(t => t.replace(/<[^>]+>/g, '')).join(' · ')}</div>`;
+    <div class="note">${d.notes.map(t => t.replace(/<[^>]+>/g, '')).join(' · ')}</div>
+    <div class="two"><div><h2>조달 → 비용 <small>(과목군)</small></h2>${gt('src')}</div><div><h2>운용 → 수익 <small>(과목군)</small></h2>${gt('use')}</div></div>`;
 }
 // 엑셀 시트
 function bgPnlSheet(){
