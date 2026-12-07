@@ -383,9 +383,9 @@
   .scope-h:first-child{ margin-top:4px; }
   .scope-h .n{ font-weight:700; font-size:13px; background:rgba(255,255,255,.22); padding:2px 10px; border-radius:99px; }
   .scope-h .amt{ margin-left:auto; font-size:13.5px; font-weight:700; opacity:.95; }
-  .scope-h.sc-본점{ background:#1e40af; } .scope-h.sc-지점{ background:#166534; } .scope-h.sc-미지정{ background:#7a7f8a; }
+  .scope-h.sc-본점{ background:#1e40af; } .scope-h.sc-지점{ background:#166534; } .scope-h.sc-통합{ background:#9a5b00; } .scope-h.sc-미지정{ background:#7a7f8a; }
   .scope-blk{ padding-left:10px; border-left:4px solid transparent; margin-bottom:6px; }
-  .scope-blk.sc-본점{ border-left-color:#bcd0f7; } .scope-blk.sc-지점{ border-left-color:#bde5c8; } .scope-blk.sc-미지정{ border-left-color:#d6d8dd; }
+  .scope-blk.sc-본점{ border-left-color:#bcd0f7; } .scope-blk.sc-지점{ border-left-color:#bde5c8; } .scope-blk.sc-통합{ border-left-color:#f3dcae; } .scope-blk.sc-미지정{ border-left-color:#d6d8dd; }
   @media (max-width:760px){ .scope-h{ font-size:15px; padding:10px 14px; } .scope-h .amt{ font-size:12.5px; margin-left:0; width:100%; } .scope-blk{ padding-left:6px; } }
   .trow{ background:#fff; border:0; border-radius:22px; box-shadow:var(--sh); margin-bottom:12px; padding:16px 26px; min-height:64px; transition:box-shadow .15s, transform .15s; }
   .trow:hover{ background:#fff; box-shadow:var(--sh-hover); transform:translateY(-1px); }
@@ -879,7 +879,7 @@
 
   const DIVS = { credit: '대출취급', deposit: '공통업무', appraisal: '담보심사' };
   let me = '', meRow = null, members = [], tasks = [], openId = null, formMode = 'new', editId = null;
-  let divn = 'credit', foldOther = false;
+  let divn = 'credit';
   let loanSort = 'old';   // 대출진행 목록 정렬: old=과거순(오래된 건이 위), new=최신등록순
   try { loanSort = localStorage.getItem('loanSort') === 'new' ? 'new' : 'old'; } catch (e) {}
   let fType = 'all', fGrp = null, fScope = 'all';     // 구분 필터 / 타일로 고른 그룹
@@ -1103,18 +1103,23 @@
   const ownerOrAdmin = (t) => t.created_by === me || isAdmin();     // 담당자 구성 변경 / 삭제
   const isMine = (t) => t.work_task_assignees.some(a => a.email === me);
   // 대출취급 목록을 본점 → 지점 → 통합(기타) 구역으로 나눈다. view = 화면에 그릴 건, all = 건수·금액 집계용 전체, body(viewPart, allPart) = 구역 안 내용
-  // 대출취급에는 통합이 없다. 본점·지점이 아닌 건(예전 자료 등)이 혹시 있으면 맨 아래 '미지정'으로만 보여 준다.
-  const SCOPE_ORDER = [['본점', '🏢 본점'], ['지점', '🏬 지점'], ['미지정', '⚠ 본점·지점 미지정']];
-  const scopeKey = (t) => t.scope === '본점' || t.scope === '지점' ? t.scope : '미지정';
-  function scopeBlocks(view, all, body, emptyMsg){
-    const keys = SCOPE_ORDER.filter(([k]) => k === '미지정' ? fScope === 'all' && all.some(t => scopeKey(t) === k) : (fScope === 'all' || fScope === k));
+  // 본점 / 지점 구역 나누기 (대출취급·공통업무·담보심사·사후관리 공용) — 최상위 관리자가 본점·지점 내역을 따로 보도록
+  // view = 화면에 그릴 건, all = 건수·금액 집계용, opt: { sel: 구분 필터 값, tong: 통합을 정식 구분으로 보일지, amt(arr) → 머리 오른쪽 문구, body(viewPart, allPart), empty }
+  // 본점·지점(통합 허용 화면이면 통합까지)이 아닌 건이 혹시 있으면 맨 아래 '미지정'으로만 보여 준다.
+  const SCOPE_ORDER = [['본점', '🏢 본점'], ['지점', '🏬 지점'], ['통합', '🔗 통합'], ['미지정', '⚠ 본점·지점 미지정']];
+  function scopeSplit(view, all, opt){
+    const sel = opt.sel || 'all', key = (x) => x.scope === '본점' || x.scope === '지점' || (opt.tong && x.scope === '통합') ? x.scope : '미지정';
+    const keys = SCOPE_ORDER.filter(([k]) => k === '본점' || k === '지점' ? sel === 'all' || sel === k
+      : k === '통합' ? opt.tong && (sel === '통합' || (sel === 'all' && all.some(x => key(x) === k))) : sel === 'all' && all.some(x => key(x) === k));
     return keys.map(([k, label]) => {
-      const a = all.filter(t => scopeKey(t) === k), v = view.filter(t => scopeKey(t) === k);
-      const amt = a.reduce((s, t) => s + (Number(t.loan_amount) || 0), 0);
-      return `<div class="scope-h sc-${k}">${label}<span class="n">${a.length}건</span>${amt ? `<span class="amt">대출금액 ${amt.toLocaleString('ko-KR')}백만원${amt >= 100 ? ` (${(amt / 100).toLocaleString('ko-KR', { maximumFractionDigits: 2 })}억)` : ''}</span>` : ''}</div>`
-        + `<div class="scope-blk sc-${k}">${v.length ? body(v, a) : `<div class="blk-empty">${a.length ? '이 화면에 표시할 건이 없어요. 아래 “더 보기”를 눌러주세요.' : esc(emptyMsg)}</div>`}</div>`;
+      const a = all.filter(x => key(x) === k), v = view.filter(x => key(x) === k), am = opt.amt ? opt.amt(a) : '';
+      return `<div class="scope-h sc-${k}">${label}<span class="n">${a.length}건</span>${am ? `<span class="amt">${am}</span>` : ''}</div>`
+        + `<div class="scope-blk sc-${k}">${v.length ? opt.body(v, a) : `<div class="blk-empty">${a.length ? '이 화면에 표시할 건이 없어요. 아래 “더 보기”를 눌러주세요.' : esc(opt.empty || '해당하는 건이 없어요.')}</div>`}</div>`;
     }).join('');
   }
+  const scopeAmtLoan = (a) => { const m = a.reduce((s, t) => s + (Number(t.loan_amount) || 0), 0); return m ? `대출금액 ${m.toLocaleString('ko-KR')}백만원${m >= 100 ? ` (${(m / 100).toLocaleString('ko-KR', { maximumFractionDigits: 2 })}억)` : ''}` : ''; };
+  // 업무 목록(대출취급·공통업무)용: 대출취급에는 통합이 없고, 공통업무는 통합까지 구분
+  const scopeBlocks = (view, all, body, emptyMsg) => scopeSplit(view, all, { sel: fScope, tong: divn !== 'credit', amt: divn === 'credit' ? scopeAmtLoan : null, body, empty: emptyMsg });
   // 공통업무는 담당자별로 ① 확인 → ② 완료 두 단계. 0=미확인 1=확인함 2=완료
   const asgStage = (a) => a.done_at ? 2 : a.confirmed_at ? 1 : 0;
   const needAck = (t) => t.task_type !== 'loan' && isOpen(t) && t.work_task_assignees.some(a => a.email === me && asgStage(a) === 0);   // 내가 아직 확인 안 한 업무 = 확인목록
@@ -1196,8 +1201,7 @@
       const monthOf = (t) => { const x = kstDay(doneAtOf(t)); return x ? `${x.slice(0, 4)}년 ${+x.slice(5, 7)}월` : '완료일 없음'; };
       const byMonth = (vw, all) => { let cur = '', h = ''; vw.forEach(t => { const m = monthOf(t); if (m !== cur){ cur = m; h += `<div class="sec-h done">📅 ${m}<span class="n">${all.filter(r => monthOf(r) === m).length}</span></div>`; } h += rowHtml(t, true); }); return h; };
       let html = '';
-      if (divn === 'credit') html = scopeBlocks(view, rows, (vw, all) => byMonth(vw, all), '완료된 대출 건이 없어요.');   // 대출취급: 본점 → 지점 → 통합 순으로 나눠서
-      else html = byMonth(view, rows);
+      html = rows.length ? scopeBlocks(view, rows, (vw, all) => byMonth(vw, all), divn === 'credit' ? '완료된 대출 건이 없어요.' : '완료된 업무가 없어요.') : '';   // 본점 → 지점(→ 통합) 순으로 나눠서, 구역 안은 월별
       if (!closedAll && rows.length > 100) html += `<button class="btn" id="closedMore" style="margin:14px auto;display:block">더 보기 (${rows.length - 100}건 남음)</button>`;
       $('list').innerHTML = html || `<div class="blk-empty">${q || mine || fScope !== 'all' ? '조건에 맞는 완료 내역이 없어요.' : '아직 완료된 업무가 없어요. 업무를 완료하면 여기에 쌓여요.'}</div>`;
       return;
@@ -1229,14 +1233,8 @@
       $('list').innerHTML = scopeBlocks(shown, shown, (a) => byStage(a), mine || fGrp || q ? '조건에 맞는 대출 건이 없어요.' : '진행 중인 대출 건이 없어요.');
       return;
     }
-    const mineRows = shown.filter(isMine), otherRows = shown.filter(t => !isMine(t));
-    let html = `<div class="blk-h">★ 내 업무<span class="n">${mineRows.length}</span></div>`
-      + (mineRows.length ? groups(mineRows) : `<div class="blk-empty">${mine || fGrp || q ? '조건에 맞는 내 업무가 없어요.' : '내게 배정된 업무가 없어요.'}</div>`);
-    if (!mine && otherRows.length){
-      html += `<div class="blk-h other" id="foldOther">참고 · 다른 담당자 업무<span class="n">${otherRows.length}</span><span class="fold">${foldOther ? '▶ 펼치기' : '▼ 접기'}</span></div>`
-        + (foldOther ? '' : groups(otherRows));
-    }
-    $('list').innerHTML = html;
+    // 공통업무: 본점 → 지점 → 통합 구역, 구역 안은 기한초과 → 오늘마감 → 진행중
+    $('list').innerHTML = scopeBlocks(shown, shown, (arr) => groups(arr), mine || fGrp || q ? '조건에 맞는 업무가 없어요.' : '진행 중인 업무가 없어요.');
   }
 
   // ---------- 대출 ↔ 감정평가 연결 / 감정 방식 (3단계 '감정평가') ----------
@@ -1624,7 +1622,7 @@
   };
   $('divBtns').onclick = (e) => {
     const b = e.target.closest('[data-div]'); if (!b || b.dataset.div === divn) return;
-    divn = b.dataset.div; fGrp = null; $('mine').checked = false; $('status').value = 'open'; foldOther = false;
+    divn = b.dataset.div; fGrp = null; $('mine').checked = false; $('status').value = 'open';
     try { localStorage.setItem('div', divn); history.replaceState(null, '', '#' + divn); } catch (x) {}
     render();
     if (divn === 'home' && typeof loadPerf === 'function') loadPerf();
@@ -1691,7 +1689,6 @@
       if (kind === 'step') await completeStep(+tid, +seq); else await setAsgStage(+tid, me, kind === 'ack' ? 1 : 2);
       return loadTasks();
     }
-    if (e.target.closest('#foldOther')){ foldOther = !foldOther; return render(); }
     const row = e.target.closest('[data-id]');
     if (row) openDetail(+row.dataset.id);
   });
@@ -2318,10 +2315,10 @@
 
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape'){ if ($('calOv') && $('calOv').style.display === 'block') calClose(); else if ($('apPvOv').style.display === 'block') apClosePv(); else if ($('apFaxOv').style.display === 'block') apCloseFax(); else if ($('apFormOv').style.display === 'block') apCloseForm(); else if ($('apDetailOv').style.display === 'block') apCloseDetail(); else if ($('dropOv').style.display === 'block') closeDrop(); else if ($('prOv').style.display === 'block') closePr(); else if ($('pfOv').style.display === 'block') closePf(); else if ($('formOv').style.display === 'block') closeForm(); else if ($('profOv').style.display === 'block') closeProfile(); else if ($('adminOv').style.display === 'block') closeAdmin(); else if ($('detailOv').style.display === 'block') closeDetail(); } });
 </script>
-<script src="appraisal.js?v=54"></script>
+<script src="appraisal.js?v=55"></script>
 <script src="appreply.js?v=2"></script>
 <script src="calendar.js?v=6"></script>
-<script src="debt.js?v=45"></script>
+<script src="debt.js?v=46"></script>
 <script src="debtreport.js?v=25"></script>
 <script src="survey.js?v=12"></script>
 <script src="fund.js?v=4"></script>
