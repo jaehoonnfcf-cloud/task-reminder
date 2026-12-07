@@ -252,7 +252,8 @@ function renderAppraisal(){
     && (!apMine || c.requester_email === me)
     && (!apQ || [c.debtor_name, c.memo, ...apProps(c).map(p => p.address), ...apProps(c).map(p => p.owner)].some(v => (v || '').toLowerCase().includes(apQ))));
   if (apView === 'archive') shown.sort((a, b) => String(b.archived_at).localeCompare(String(a.archived_at)));
-  $('apList').innerHTML = shown.map(apRowHtml).join('') || `<div class="blk-empty">${apView === 'archive' ? '보관함이 비어 있어요. 가격이 모두 도착한 의뢰는 상세 창에서 📦 보관함으로 옮길 수 있어요.' : apCases.length ? '조건에 맞는 의뢰가 없어요.' : '등록된 감정평가 의뢰가 없어요.'}</div>`;
+  // 본점 → 지점 구역으로 나눠서 (구역 머리에 건수)
+  $('apList').innerHTML = (shown.length && typeof scopeSplit === 'function' ? scopeSplit(shown, shown, { sel: apScope, body: (arr) => arr.map(apRowHtml).join(''), empty: apView === 'archive' ? '보관된 의뢰가 없어요.' : '진행 중인 의뢰가 없어요.' }) : shown.map(apRowHtml).join('')) || `<div class="blk-empty">${apView === 'archive' ? '보관함이 비어 있어요. 가격이 모두 도착한 의뢰는 상세 창에서 📦 보관함으로 옮길 수 있어요.' : apCases.length ? '조건에 맞는 의뢰가 없어요.' : '등록된 감정평가 의뢰가 없어요.'}</div>`;
 }
 function apRowHtml(c){
   const props = apProps(c), reqs = apReqs(c);
