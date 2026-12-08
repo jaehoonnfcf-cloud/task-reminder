@@ -294,6 +294,21 @@ function dbNext(c){
   #debtMain.db-page > :not(#dbDetailOv){ display:none !important; }
   #debtMain.db-page #dbDetailOv{ display:block; position:static; inset:auto; padding:0; background:transparent; overflow:visible; z-index:auto; }
   #debtMain.db-page #dbDetailPanel{ max-width:none !important; margin:0; box-shadow:var(--sh); }
+  /* 등록/수정도 목록(또는 상세)을 대신해 전체 화면으로: 왼쪽 채무자 공통, 오른쪽 계좌 카드 */
+  #debtMain.db-form > :not(#dbFormOv){ display:none !important; }
+  #debtMain.db-form #dbFormOv{ display:block !important; position:static; inset:auto; padding:0; background:transparent; overflow:visible; z-index:auto; }
+  #debtMain.db-form #dbFormPanel{ max-width:none; margin:0; box-shadow:var(--sh); }
+  #dbFormPanel{ max-width:520px; }
+  .dfbar{ position:sticky; top:12px; z-index:6; display:flex; align-items:center; gap:10px; margin-bottom:14px; }
+  .dfbar .sp{ flex:1; } .dfbar .btn{ min-height:46px; padding:0 22px; font-size:15px; font-weight:800; border-radius:999px; box-shadow:0 6px 18px rgba(20,24,40,.14); }
+  .dfbar .back{ border:0; background:var(--accent); color:#fff; padding:0 22px 0 16px; box-shadow:0 6px 18px rgba(154,91,0,.35); } .dfbar .back:hover{ background:#7a4500; color:#fff; } .dfbar .back b{ font-size:19px; line-height:1; }
+  .dfgrid{ display:grid; grid-template-columns:minmax(320px,400px) minmax(0,1fr); gap:24px; align-items:start; }
+  .dfgrid > .dfl > .dbfs:first-of-type{ margin-top:14px; }
+  .dfgrid > .dfr > .dbfs{ margin-top:0; }
+  .dfac .gen{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0 10px; align-items:start; }
+  @media (max-width:1500px){ .dfac .gen{ grid-template-columns:repeat(2,minmax(0,1fr)); } .dfac .gen > .dbfs:last-child{ grid-column:1 / -1; } }
+  @media (max-width:1100px){ .dfgrid{ grid-template-columns:minmax(0,1fr); } }
+  @media (max-width:760px){ .dfac .gen{ grid-template-columns:minmax(0,1fr); } }
   .dbback{ position:sticky; top:12px; z-index:5; display:flex; align-items:center; gap:10px; margin-bottom:14px; pointer-events:none; }
   .dbback .btn{ pointer-events:auto; min-height:46px; padding:0 22px 0 16px; font-size:15.5px; font-weight:800; border:0; border-radius:999px; background:var(--accent); color:#fff; box-shadow:0 6px 18px rgba(154,91,0,.35); display:inline-flex; align-items:center; gap:6px; }
   .dbback .btn:hover{ background:#7a4500; color:#fff; } .dbback .btn b{ font-size:19px; line-height:1; }
@@ -334,10 +349,10 @@ function dbNext(c){
   document.head.appendChild(st);
   const d = document.createElement('div');
   d.innerHTML = `<div class="ov" id="dbDetailOv"><div class="panel dbPanel" id="dbDetailPanel"></div></div>
-    <div class="ov" id="dbFormOv" style="z-index:30"><div class="panel" style="max-width:520px" id="dbFormPanel"></div></div>`;
+    <div class="ov" id="dbFormOv" style="z-index:30"><div class="panel" id="dbFormPanel"></div></div>`;
   document.body.appendChild(d);
   $('dbDetailOv').addEventListener('click', (e) => { if (e.target === $('dbDetailOv') && !$('dbDetailOv').closest('.db-page')) dbCloseDetail(); });
-  $('dbFormOv').addEventListener('click', (e) => { if (e.target === $('dbFormOv')) dbCloseForm(); });
+  $('dbFormOv').addEventListener('click', (e) => { if (e.target === $('dbFormOv') && !$('dbFormOv').closest('.db-form')) dbCloseForm(); });
 })();
 
 // 2단계 확인 팝업: 사유 입력 / 확인 문구 입력을 마쳐야 실행 버튼이 켜진다
@@ -712,7 +727,9 @@ function dbOpenForm(id){
   const c = id ? debtCases.find(x => x.id === id) : null; if (id && !c) return;
   const staff = members.filter(m => m.is_admin || m.perm_debt);
   const asg = c ? c.assignee_email : me;
-  $('dbFormPanel').innerHTML = `<div class="ph"><h2>${c ? '채권 수정' : '채권 등록'}</h2><button class="x" data-f="close">✕</button></div>
+  $('dbFormPanel').innerHTML = `<div class="dfbar"><button class="btn back" data-f="close"><b>←</b> ${c ? '수정 취소' : '등록 취소'}</button><span class="sp"></span><button class="btn primary" data-f="save">💾 저장</button></div>
+    <div class="ph"><h2>${c ? `채권 수정 · ${esc(c.debtor_name)}` : '채권 등록'}</h2></div>
+    <div class="dfgrid"><div class="dfl">
     <label>채무자 <span style="color:var(--danger)">*</span></label><input id="dfName" maxlength="100" placeholder="채무자명" />
     <label>구분</label><div class="checks"><label><input type="radio" name="dfScopeR" value="본점" ${(c ? c.scope : '본점') === '본점' ? 'checked' : ''}/> 본점</label><label><input type="radio" name="dfScopeR" value="지점" ${c && c.scope === '지점' ? 'checked' : ''}/> 지점</label></div>
     <label>채권구분</label><div class="checks"><label><input type="radio" name="dfTypeR" value="일반" ${!c || !dbSpecial(c) ? 'checked' : ''}/> 일반채권</label><label><input type="radio" name="dfTypeR" value="특수" ${c && dbSpecial(c) ? 'checked' : ''}/> 특수채권</label></div>
@@ -720,10 +737,6 @@ function dbOpenForm(id){
     <div id="dfObBox" class="dbfs"><div class="t">🏦 타행연체 <span class="muted" style="font-weight:400">(채무자 기준 · 모든 계좌의 건전성에 반영)</span></div>
       <div class="row"><div><label>타행연체일자 <span class="muted" style="font-weight:400">(없으면 비워두세요)</span></label><input id="dfOb" type="date" /></div><div></div></div>
       <div class="hint">타행연체일자 +3개월에 신용정보 등록 → 그 달 고정이하 (등록 1,500만원 미만이면 요주의). 자동 계산 때 계좌마다 비교해 빠른 날로 잡아요.</div></div>
-    <div class="dbfs"><div class="t">💳 계좌 <span class="muted" style="font-weight:400">(계좌마다 연체일자·건전성 따로 관리)</span></div>
-      <div class="hint" id="dfAcHint" style="margin-top:4px"></div>
-      <div id="dfAcList"></div>
-      <button type="button" class="btn small" id="dfAcAddB" style="margin-top:12px">＋ 계좌 추가</button></div>
     <div class="dbfs"><div class="t">⚖️ 권리침해사항 <span class="muted" style="font-weight:400">(본 대출 관련 압류·가압류·강제경매 등)</span></div>
       <div id="dfRtList"></div>
       <button type="button" class="btn small" id="dfRtAdd" style="margin-top:8px">＋ 권리침해 추가</button>
@@ -731,7 +744,13 @@ function dbOpenForm(id){
     <div class="row"><div><label>담당자</label><select id="dfAsg"><option value="">(지정 안 함)</option>${staff.map(m => `<option value="${esc(m.email)}" ${m.email === asg ? 'selected' : ''}>${esc(m.name || m.email)}</option>`).join('')}</select></div><div></div></div>
     <label>관리내역</label><textarea id="dfMgN" rows="2" maxlength="500" placeholder="예: 담보물 재감정 의뢰, 채무자 면담 결과 등"></textarea>
     <label>메모</label><textarea id="dfMemo" rows="3" maxlength="1000"></textarea>
-    <div class="acts" style="margin-top:20px"><button class="btn primary" data-f="save" style="min-height:44px;padding:8px 26px">저장</button><button class="btn" data-f="close" style="min-height:44px">취소</button></div>`;
+    </div><div class="dfr">
+    <div class="dbfs"><div class="t">💳 계좌 <span class="muted" style="font-weight:400">(계좌마다 연체일자·건전성 따로 관리)</span></div>
+      <div class="hint" id="dfAcHint" style="margin-top:4px"></div>
+      <div id="dfAcList"></div>
+      <button type="button" class="btn small" id="dfAcAddB" style="margin-top:12px">＋ 계좌 추가</button></div>
+    </div></div>
+    <div class="acts" style="margin-top:20px"><button class="btn primary" data-f="save" style="min-height:44px;padding:8px 26px">💾 저장</button><button class="btn" data-f="close" style="min-height:44px">취소</button></div>`;
   $('dfName').value = c ? c.debtor_name : ''; $('dfOb').value = c && c.other_bank_since ? c.other_bank_since : ''; $('dfMgN').value = c && c.manage_note ? c.manage_note : '';
   $('dfSpD').value = c && c.special_date ? c.special_date : '';
   // 계좌 카드: 기존 채권은 저장된 계좌(예전 채권은 채권 칸 = 계좌1), 새 채권은 빈 계좌 하나(정상 · 오늘 연체기준일)
@@ -772,10 +791,21 @@ function dbOpenForm(id){
   $('dfRtList').onclick = (e) => { const x = e.target.closest('.x'); if (x){ x.closest('.dfrt').remove(); dfRtSum(); } };
   dfRtSum();
   $('dfMemo').value = c && c.memo ? c.memo : '';
-  $('dbFormOv').style.display = 'block'; document.body.style.overflow = 'hidden';
-  setTimeout(() => { try { $('dfName').focus(); } catch (x) {} }, 50);
+  const main = $('debtMain'), ov = $('dbFormOv');
+  if (!main.classList.contains('db-form')) dbFormScroll = window.scrollY;
+  if (ov.parentNode !== main) main.appendChild(ov);
+  main.classList.add('db-form'); ov.style.display = 'block'; document.body.style.overflow = '';
+  window.scrollTo(0, Math.max(0, main.getBoundingClientRect().top + window.scrollY - 12));
+  if (!c) setTimeout(() => { try { $('dfName').focus({ preventScroll: true }); } catch (x) {} }, 50);
 }
-function dbCloseForm(){ $('dbFormOv').style.display = 'none'; debtFormId = null; document.body.style.overflow = ''; }
+let dbFormScroll = 0;
+// 닫으면 들어오기 전 화면(목록 또는 상세)의 스크롤 위치로 돌아간다
+function dbCloseForm(){
+  $('dbFormOv').style.display = 'none'; debtFormId = null; document.body.style.overflow = '';
+  const main = $('debtMain'), was = main.classList.contains('db-form'); main.classList.remove('db-form');
+  if (was) window.scrollTo(0, dbFormScroll);
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('dbFormOv') && $('dbFormOv').style.display === 'block' && !document.querySelector('.ov[style*="z-index:80"]') && confirm('입력을 취소하고 나갈까요? (저장하지 않은 내용은 사라져요)')) dbCloseForm(); });
 $('dbFormPanel').addEventListener('click', async (ev) => {
   const b = ev.target.closest('[data-f]'); if (!b) return;
   if (b.dataset.f === 'close') return dbCloseForm();
