@@ -67,6 +67,7 @@ async function loadDq(){
   .pfdq-dh .gd{ color:#0a7a2a; font-weight:800; } .pfdq-dh .bd{ color:#c23030; font-weight:800; } .pfdq-dh .fl{ color:var(--muted); font-weight:700; }
   .pfdq-miss{ color:#b42318; background:#fdecec; border-radius:99px; padding:2px 9px; font-size:12px; font-weight:800; }
   .pfdq-den{ color:#5a6172; background:#eceff5; border-radius:99px; padding:2px 9px; font-size:12px; font-weight:700; }
+  .pfdq-last{ font-size:12px; color:#5a6172; text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .pfdq-last .bd{ color:#c23030; font-weight:800; }
   .pfdq-ok{ color:#0a7a2a; background:#e4f6ea; border-radius:99px; padding:2px 9px; font-size:12px; font-weight:800; }
   .pfdq-e{ font-size:13px; color:#44546f; margin-top:4px; padding-left:2px; line-height:1.5; } .pfdq-e b{ color:var(--ink); }
   .pfdq-e .mm{ color:var(--muted); }
@@ -225,9 +226,17 @@ function pfDqHtml(m, adm){
       ${adm && perfSel ? `<button class="btn small" data-pf="dq" data-d="${perfSel}">＋ ${pfMd(perfSel).replace(' ', '')} 기록</button>` : ''}</div>
     ${days.length ? days.map(day).join('') : `<div class="pfdq-empty">최근 ${m.rows.length}영업일 동안 연체율 변동이 없어요.</div>`}</div>`;
 }
-// 연체율 타일 아래 한 줄: 선택한 날의 기록 상태
+// 연체율 타일 아래 한 줄: 선택한 날의 기록 상태. 그날 변동이 없으면 그 이전 가장 최근 변동(기록이 있거나 기록이 필요한 날)을 보여준다
 function pfDqTileRow(){
-  if (!perfSel || (!dqNeeds(perfSel) && !dqOf(perfSel).length)) return '';
-  const n = dqOf(perfSel).length;
-  return `<span class="pft-r"><span>변동사유</span><b>${n ? `<span class="gd">기록 ${n}건</span>` : '<span class="bd">⚠ 미기록</span>'}</b></span>`;
+  if (!perfSel) return '';
+  const want = (d) => dqNeeds(d) || dqOf(d).length > 0;
+  if (want(perfSel)){
+    const n = dqOf(perfSel).length;
+    return `<span class="pft-r"><span>변동사유</span><b>${n ? `<span class="gd">기록 ${n}건</span>` : '<span class="bd">⚠ 미기록</span>'}</b></span>`;
+  }
+  const last = [...perfRows].reverse().find(r => r.base_date < perfSel && want(r.base_date)); if (!last) return '';
+  const d = last.base_date, x = dqDelta(d), list = dqOf(d);
+  const head = `${pfMd(d).replace(' ', '')}(${pfDow(d)})${x && x.dv !== null ? ` <span class="${x.dv > 0 ? 'bd' : x.dv < 0 ? 'gd' : 'fl'}">${x.dv === 0 ? '±0' : pfSg(x.dv, '%p', 2)}</span>` : ''}`;
+  const f = list[0], who = f ? `${f.direction === 'up' ? '📈' : '📉'} ${esc(f.debtor_name || '채무자 없음')} ${esc(f.reason)}${list.length > 1 ? ` 외 ${list.length - 1}건` : ''}` : '<span class="bd">⚠ 변동사유 미기록</span>';
+  return `<span class="pft-br"><span class="pft-r"><span>최근 변동</span><b>${head}</b></span><span class="pfdq-last">${who}</span></span>`;
 }
