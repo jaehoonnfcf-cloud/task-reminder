@@ -1542,6 +1542,7 @@
         .on('postgres_changes', { event: '*', schema: 'public', table: 'perf_liq' }, () => { if (typeof schedulePerf === 'function') schedulePerf(); if (typeof scheduleLiq === 'function') scheduleLiq(); })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'liq_reports' }, () => { if (typeof scheduleLiq === 'function') scheduleLiq(); })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'liq_settings' }, () => { if (typeof scheduleLiq === 'function') scheduleLiq(); })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'delinq_changes' }, () => { if (typeof schedulePerf === 'function') schedulePerf(); })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'perf_orig' }, () => { if (typeof schedulePerf === 'function') schedulePerf(); })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'perf_year' }, () => { if (typeof schedulePerf === 'function') schedulePerf(); if (typeof bgOnRemote === 'function') bgOnRemote('years'); })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'personal_events' }, () => { if (typeof schedulePcal === 'function') schedulePcal(); })
@@ -2326,7 +2327,8 @@
 <script src="rti.js?v=7"></script>
 <script src="deposit.js?v=5"></script>
 <script src="event.js?v=4"></script>
-<script src="perf.js?v=33"></script>
+<script src="perf.js?v=34"></script>
+<script src="delinq.js?v=1"></script>
 <script src="orig.js?v=2"></script>
 <script src="loanreport.js?v=14"></script>
 <script src="loancheck.js?v=9"></script>

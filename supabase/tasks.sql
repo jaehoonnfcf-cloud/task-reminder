@@ -1120,3 +1120,33 @@ alter table public.budget_vals add constraint budget_vals_col_check check (col i
 --  같은 이름의 debt_cases 칸에는 화면이 계좌를 합친 대표값(원금·충당 합계, 가장 빠른 날짜, 가장 나쁜 건전성)을 함께 저장한다.
 --  연락·방문 이력(debt_logs)은 지금처럼 채무자 단위. accounts 가 비어 있는 예전 채권은 채권 칸 그대로를 계좌1로 보여준다.
 alter table public.debt_cases add column if not exists accounts jsonb check (accounts is null or jsonb_typeof(accounts) = 'array');
+
+-- 현황판 연체율 변동사항: 연체율이 전 영업일보다 바뀐 날, 무엇 때문에 바뀌었는지 채권(채무자) 단위로 기록한다.
+--  증가(up)  = 새로 연체된 채권 (신규 연체·재연체·기한이익상실 …)
+--  감소(down) = 연체가 해소된 채권 (전액·일부 상환, 정상화, 매각, 상각, 경·공매 배당 …)
+--  여신잔액(분모)만 바뀌어 연체율이 움직인 날은 사유 '여신잔액 변동(분모)'로 채무자 없이 남길 수 있다.
+--  사후관리 채권(debt_cases)에서 골라 연결할 수 있고(case_id), 채권이 지워져도 기록은 남는다(set null).
+--  실적(perf_daily) 날짜를 지우면 그날 변동사항도 함께 지워진다. 금액 단위는 원(debt_cases.principal 과 같음).
+--  조회는 팀원 전체, 입력·수정·삭제는 현황판 입력 권한(has_perf = perm_perf 또는 관리자).
+create table if not exists public.delinq_changes (
+  id bigint generated always as identity primary key,
+  base_date date not null references public.perf_daily(base_date) on delete cascade,
+  direction text not null check (direction in ('up','down')),
+  scope text check (scope is null or scope in ('본점','지점')),
+  debtor_name text check (debtor_name is null or char_length(debtor_name) between 1 and 100),
+  case_id bigint references public.debt_cases(id) on delete set null,
+  amount bigint check (amount is null or amount >= 0),
+  reason text not null check (char_length(reason) between 1 and 30),
+  memo text check (memo is null or char_length(memo) <= 300),
+  created_by text not null default auth.email(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists delinq_changes_date_idx on public.delinq_changes (base_date);
+alter table public.delinq_changes enable row level security;
+create policy dq_sel on public.delinq_changes for select to authenticated using (is_member());
+create policy dq_ins on public.delinq_changes for insert to authenticated with check (has_perf() and created_by = auth.email());
+create policy dq_upd on public.delinq_changes for update to authenticated using (has_perf()) with check (has_perf());
+create policy dq_del on public.delinq_changes for delete to authenticated using (has_perf());
+grant select, insert, update, delete on public.delinq_changes to authenticated;
+alter publication supabase_realtime add table public.delinq_changes;
