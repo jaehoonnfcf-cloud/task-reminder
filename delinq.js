@@ -24,9 +24,13 @@ function dqDelta(d){
   const dv = Math.round((Number(r.delinq) - Number(p.delinq)) * 100) / 100;
   // 연체채권 추정(백만원) = 연체율 × 여신잔액. 연체율이 소수 둘째 자리로 반올림돼 있어 ±(0.005% × 여신) 정도 오차가 있다
   const lo = (x) => Number(x.loan_hq) + Number(x.loan_br), est = (x) => Number(x.delinq) / 100 * lo(x);
-  return { r, p, dv, estD: est(r) - est(p), tol: 0.005 / 100 * lo(r) * 2, dLoan: lo(r) - lo(p) };
+  // 두 날의 연체율이 각각 ±0.005%p 반올림돼 있으므로, 추정 연체채권 변동이 그 오차(tol) 안이면 연체채권은 그대로이고
+  // 여신잔액(분모)만 바뀐 것 — 대출 취급·상환으로 여신이 늘거나 줄어 생기는 0.01%p 안팎의 움직임이 여기에 해당한다.
+  const estD = est(r) - est(p), tol = 0.005 / 100 * (lo(r) + lo(p));
+  return { r, p, dv, estD, tol, dLoan: lo(r) - lo(p), real: !!dv && Math.abs(estD) > tol };
 }
-const dqChanged = (d) => { const x = dqDelta(d); return !!(x && x.dv); };
+const dqChanged = (d) => { const x = dqDelta(d); return !!(x && x.dv); };   // 연체율 숫자가 바뀐 날
+const dqNeeds = (d) => { const x = dqDelta(d); return !!(x && x.real); };   // 연체채권 자체가 바뀌어 사유 기록이 필요한 날
 
 async function loadDq(){
   const { data, error } = await sb.from('delinq_changes').select('*').order('base_date', { ascending: false }).order('id').limit(1000);
@@ -62,6 +66,7 @@ async function loadDq(){
   .pfdq-dh{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:13.5px; } .pfdq-dh .dt{ font-weight:800; cursor:pointer; } .pfdq-dh .sp{ flex:1; }
   .pfdq-dh .gd{ color:#0a7a2a; font-weight:800; } .pfdq-dh .bd{ color:#c23030; font-weight:800; } .pfdq-dh .fl{ color:var(--muted); font-weight:700; }
   .pfdq-miss{ color:#b42318; background:#fdecec; border-radius:99px; padding:2px 9px; font-size:12px; font-weight:800; }
+  .pfdq-den{ color:#5a6172; background:#eceff5; border-radius:99px; padding:2px 9px; font-size:12px; font-weight:700; }
   .pfdq-ok{ color:#0a7a2a; background:#e4f6ea; border-radius:99px; padding:2px 9px; font-size:12px; font-weight:800; }
   .pfdq-e{ font-size:13px; color:#44546f; margin-top:4px; padding-left:2px; line-height:1.5; } .pfdq-e b{ color:var(--ink); }
   .pfdq-e .mm{ color:var(--muted); }
@@ -92,7 +97,7 @@ function dqSumHtml(d, list){
   const cls = x.dv > 0 ? 'bd' : x.dv < 0 ? 'gd' : 'fl';
   h += ` <span class="${cls}">${x.dv === 0 ? '변동 없음' : `${pfSg(x.dv, '%p', 2)} ${x.dv > 0 ? '증가' : '감소'}`}</span></div>
     <div class="mt">직전 ${md(x.p.base_date)} ${pfNm(x.p.delinq, 2)}% · 여신잔액 ${x.dLoan === 0 ? '변동 없음' : pfSg(Math.round(x.dLoan / 100), '억원')}</div>
-    <div class="mt">연체채권 추정 변동 <b>약 ${pfSg(Math.round(x.estD / 10) / 10, '억원', 1)}</b> <span style="opacity:.8">(연체율×여신잔액, 반올림 탓에 ±${pfNm(x.tol / 100, 1)}억원 오차)</span></div>`;
+    <div class="mt">연체채권 추정 변동 <b>약 ${pfSg(Math.round(x.estD / 10) / 10, '억원', 1)}</b> <span style="opacity:.8">(연체율×여신잔액, 반올림 탓에 ±${pfNm(x.tol / 100, 1)}억원 오차)</span></div>${x.dv && !x.real ? `<div class="mt" style="margin-top:4px">💡 연체채권은 거의 그대로이고 <b>여신잔액 변동(분모)</b>으로 움직인 것으로 보여요 — 기록하지 않아도 돼요.</div>` : ''}`;
   const amt = (dir) => list.filter(e => e.direction === dir && e.amount !== null).reduce((s, e) => s + Number(e.amount), 0);
   if (list.length){
     const net = (amt('up') - amt('down')) / 1e8, gap = net - x.estD / 100, ok = Math.abs(gap) <= Math.max(x.tol / 100, 0.1);
@@ -119,9 +124,9 @@ function dqRender(opts = {}){
   const d = dqDate; if (!d) return;
   const list = dqOf(d), ro = !canPerf(), x = dqDelta(d), ed = dqEditId ? list.find(e => e.id === dqEditId) : null;
   if (ed) dqDir = ed.direction;
-  const empty = !list.length && x && x.dv;
+  const empty = !list.length && x && x.real;
   $('pfDqPanel').innerHTML = `<div class="ph"><h2>📝 연체율 변동사항</h2><button class="x" data-q="close">✕</button></div>
-    ${opts.fromSave && x && x.dv ? `<div class="pfsub" style="margin-bottom:4px">실적을 저장했어요. 연체율이 바뀌었으니 <b>어떤 채권 때문인지</b> 남겨 주세요.</div>` : ''}
+    ${opts.fromSave && x && x.real ? `<div class="pfsub" style="margin-bottom:4px">실적을 저장했어요. 연체율이 바뀌었으니 <b>어떤 채권 때문인지</b> 남겨 주세요.</div>` : ''}
     <div class="dqsum">${dqSumHtml(d, list)}</div>
     <div class="pfsub" style="margin-top:14px;font-weight:800;color:#44546f">기록된 변동사항 ${list.length ? list.length + '건' : ''}</div>
     <div class="dqlist">${list.length ? list.map(e => dqItemHtml(e, ro)).join('') : `<div class="pfdq-empty">아직 기록이 없어요.</div>`}</div>
@@ -201,28 +206,28 @@ async function dqClick(ev){
 }
 
 // 실적 저장 직후: 연체율이 바뀌었으면 변동사항 입력창을 이어서 연다
-function dqAfterSave(date){ if (canPerf() && dqChanged(date)) dqOpen(date, { fromSave: true }); }
+function dqAfterSave(date){ if (canPerf() && dqNeeds(date)) dqOpen(date, { fromSave: true }); }   // 분모 효과뿐인 날은 열지 않는다
 
 // ---------- 현황판: 연체율 탭 아래 기록 목록 ----------
 // 최근 20영업일 중 연체율이 바뀐 날(또는 기록이 있는 날)을 최신순으로. 선택한 기준일은 강조.
 function pfDqHtml(m, adm){
   const days = [...m.rows].reverse().map(p => p.d).filter(d => dqChanged(d) || dqOf(d).length);
-  const miss = days.filter(d => dqChanged(d) && !dqOf(d).length).length;
+  const miss = days.filter(d => dqNeeds(d) && !dqOf(d).length).length;
   const day = (d) => {
     const x = dqDelta(d), list = dqOf(d), cls = !x || !x.dv ? 'fl' : x.dv > 0 ? 'bd' : 'gd';
     const items = list.map(e => `<div class="pfdq-e">${e.direction === 'up' ? '📈' : '📉'} ${e.scope ? `[${esc(e.scope)}] ` : ''}<b>${esc(e.debtor_name || '채무자 없음')}</b> · ${esc(e.reason)}${e.amount !== null ? ` · <b>${e.direction === 'up' ? '+' : '▲'}${esc(dqWon(e.amount))}</b>` : ''}${e.memo ? ` <span class="mm">— ${esc(e.memo)}</span>` : ''}</div>`).join('');
     return `<div class="pfdq-d ${d === perfSel ? 'sel' : ''}"><div class="pfdq-dh"><span class="dt" data-pf="dqsel" data-d="${d}" title="이 날짜로 이동">${pfMd(d).replace(' ', '')}(${pfDow(d)})</span>
       <span>${x ? pfNm(x.r.delinq, 2) + '%' : ''}</span>${x && x.dv !== null ? `<span class="${cls}">${x.dv === 0 ? '±0' : pfSg(x.dv, '%p', 2)}</span>` : ''}
-      ${list.length ? `<span class="pfdq-ok">기록 ${list.length}건</span>` : `<span class="pfdq-miss">⚠ 변동사유 미기록</span>`}<span class="sp"></span>
-      <button class="btn small" data-pf="dq" data-d="${d}" style="min-height:28px;padding:2px 11px;font-size:12px">${adm ? (list.length ? '수정·추가' : '기록하기') : '자세히'}</button></div>${items}</div>`;
+      ${list.length ? `<span class="pfdq-ok">기록 ${list.length}건</span>` : x && x.real ? `<span class="pfdq-miss">⚠ 변동사유 미기록</span>` : `<span class="pfdq-den" title="연체채권 추정 변동 ${pfSg(Math.round(x.estD), '백만원')} — 반올림 오차 범위 안">여신잔액 변동(분모) · 기록 불필요</span>`}<span class="sp"></span>
+      <button class="btn small" data-pf="dq" data-d="${d}" style="min-height:28px;padding:2px 11px;font-size:12px">${adm ? (list.length ? '수정·추가' : x && x.real ? '기록하기' : '자세히') : '자세히'}</button></div>${items}</div>`;
   };
-  return `<div class="pfdq"><div class="pfdq-h"><b>📝 연체율 주요 변동사항</b><span class="pfsub">최근 ${m.rows.length}영업일 중 변동일</span>${miss ? `<span class="pfdq-miss">미기록 ${miss}일</span>` : ''}<span class="sp"></span>
+  return `<div class="pfdq"><div class="pfdq-h"><b>📝 연체율 주요 변동사항</b><span class="pfsub">최근 ${m.rows.length}영업일 중 변동일 · 여신잔액(분모)만 바뀐 날은 기록 불필요</span>${miss ? `<span class="pfdq-miss">미기록 ${miss}일</span>` : ''}<span class="sp"></span>
       ${adm && perfSel ? `<button class="btn small" data-pf="dq" data-d="${perfSel}">＋ ${pfMd(perfSel).replace(' ', '')} 기록</button>` : ''}</div>
     ${days.length ? days.map(day).join('') : `<div class="pfdq-empty">최근 ${m.rows.length}영업일 동안 연체율 변동이 없어요.</div>`}</div>`;
 }
 // 연체율 타일 아래 한 줄: 선택한 날의 기록 상태
 function pfDqTileRow(){
-  if (!perfSel || !dqChanged(perfSel)) return '';
+  if (!perfSel || (!dqNeeds(perfSel) && !dqOf(perfSel).length)) return '';
   const n = dqOf(perfSel).length;
   return `<span class="pft-r"><span>변동사유</span><b>${n ? `<span class="gd">기록 ${n}건</span>` : '<span class="bd">⚠ 미기록</span>'}</b></span>`;
 }

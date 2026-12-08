@@ -302,7 +302,7 @@ function pfFocusDraw(){
     tip.innerHTML = ''; const a = document.createElement('div'); a.className = 'pftd'; a.textContent = `${pfMd(p.d).replace(' ', '')}(${pfDow(p.d)})`;
     const v = document.createElement('div'); v.className = 'pftv'; const k = document.createElement('i'); k.style.background = col; v.appendChild(k); v.appendChild(document.createTextNode(`${pfNm(p.v, m.dec)}${m.unit === '%' ? '%' : '억원'}`));
     tip.appendChild(a); tip.appendChild(v);
-    if (m.k === 'delinq' && typeof dqOf === 'function'){ const n = dqOf(p.d).length, ch = dqChanged(p.d); if (n || ch){ const q = document.createElement('div'); q.className = 'pftd2 fl'; q.textContent = n ? `📝 변동사항 ${n}건` : '⚠ 변동사유 미기록'; tip.appendChild(q); } }
+    if (m.k === 'delinq' && typeof dqOf === 'function'){ const n = dqOf(p.d).length, ch = dqNeeds(p.d); if (n || ch){ const q = document.createElement('div'); q.className = 'pftd2 fl'; q.textContent = n ? `📝 변동사항 ${n}건` : '⚠ 변동사유 미기록'; tip.appendChild(q); } }
     if (pv !== null){ const d = document.createElement('div'); d.className = 'pftd2 ' + pfDeltaCls(m, pv); d.textContent = `직전 대비 ${pfSg(pv, m.unit === '%' ? '%p' : '억원', m.dec)}`; tip.appendChild(d); }
     tip.style.display = 'block'; const tw = tip.offsetWidth; tip.style.left = Math.max(4, Math.min(W - tw - 4, px - tw / 2)) + 'px'; tip.style.top = Math.max(0, py - tip.offsetHeight - 14) + 'px'; hit._i = i;
   };
