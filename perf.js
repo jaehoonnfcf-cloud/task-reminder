@@ -139,6 +139,7 @@ async function loadPerf(){
   if (d.error || y.error){ console.warn('실적 불러오기 실패', (d.error || y.error).message); return; }
   if (!lq.error) perfLiq = lq.data || [];
   if (typeof loadOrig === 'function') await loadOrig();
+  if (typeof loadDq === 'function') await loadDq();
   perfRows = (d.data || []).sort((a, b) => a.base_date.localeCompare(b.base_date));
   perfYears = Object.fromEntries((y.data || []).map(r => [r.year, r]));
   if (!perfSel || !perfRows.some(r => r.base_date === perfSel)) perfSel = perfRows.length ? perfRows[perfRows.length - 1].base_date : null;
@@ -226,7 +227,7 @@ function pfTileBottom(m){
   }
   if (m.k === 'delinq'){
     const left = m.tgt === null ? null : m.cur - m.tgt;
-    return row('목표까지', left === null ? '-' : left > 0 ? `<span class="bd">${pfNm(left, 2)}%p 초과</span>` : `<span class="gd">${pfNm(-left, 2)}%p 이내</span>`) + row('전년말', m.dYear ? `${pfNm(m.dYear.base, 2)}%` : '-');
+    return row('목표까지', left === null ? '-' : left > 0 ? `<span class="bd">${pfNm(left, 2)}%p 초과</span>` : `<span class="gd">${pfNm(-left, 2)}%p 이내</span>`) + row('전년말', m.dYear ? `${pfNm(m.dYear.base, 2)}%` : '-') + (typeof pfDqTileRow === 'function' ? pfDqTileRow() : '');
   }
   const gap = Number(m.curRow.asset) - Number(m.curRow.debt);   // 유동성 GAP = 유동자산 − 유동부채 (음수는 △)
   return row('유동자산', lqM(m.curRow.asset)) + row('유동부채', lqM(m.curRow.debt)) + row('유동성 GAP', `<span class="${gap >= 0 ? 'gd' : 'bd'}">${gap < 0 ? '△' : ''}${lqM(Math.abs(gap))}</span>`)
@@ -301,6 +302,7 @@ function pfFocusDraw(){
     tip.innerHTML = ''; const a = document.createElement('div'); a.className = 'pftd'; a.textContent = `${pfMd(p.d).replace(' ', '')}(${pfDow(p.d)})`;
     const v = document.createElement('div'); v.className = 'pftv'; const k = document.createElement('i'); k.style.background = col; v.appendChild(k); v.appendChild(document.createTextNode(`${pfNm(p.v, m.dec)}${m.unit === '%' ? '%' : '억원'}`));
     tip.appendChild(a); tip.appendChild(v);
+    if (m.k === 'delinq' && typeof dqOf === 'function'){ const n = dqOf(p.d).length, ch = dqChanged(p.d); if (n || ch){ const q = document.createElement('div'); q.className = 'pftd2 fl'; q.textContent = n ? `📝 변동사항 ${n}건` : '⚠ 변동사유 미기록'; tip.appendChild(q); } }
     if (pv !== null){ const d = document.createElement('div'); d.className = 'pftd2 ' + pfDeltaCls(m, pv); d.textContent = `직전 대비 ${pfSg(pv, m.unit === '%' ? '%p' : '억원', m.dec)}`; tip.appendChild(d); }
     tip.style.display = 'block'; const tw = tip.offsetWidth; tip.style.left = Math.max(4, Math.min(W - tw - 4, px - tw / 2)) + 'px'; tip.style.top = Math.max(0, py - tip.offsetHeight - 14) + 'px'; hit._i = i;
   };
@@ -321,7 +323,7 @@ function pfDashHtml(c, adm){
         <span class="pftabs">${['dep', 'loan', 'delinq', 'liq'].map(k => `<button data-pf="tab" data-t="${k}" class="${perfTab === k ? 'on' : ''}">${k === 'liq' ? '유동성' : PF_NAME[k]}</button>`).join('')}</span></div>
       <div class="pfchips">${pfSide(cur, adm)}</div>
       <div id="pfFocus" class="pfd-chart"></div>
-      <div style="margin-top:6px"><button class="btn small" data-pf="raw" style="min-height:30px;padding:3px 12px;font-size:12.5px">${perfRaw ? '표 닫기' : '표로 보기'}</button></div>${perfRaw ? pfRawTable(cur) : ''}</div></div>`;
+      <div style="margin-top:6px"><button class="btn small" data-pf="raw" style="min-height:30px;padding:3px 12px;font-size:12.5px">${perfRaw ? '표 닫기' : '표로 보기'}</button></div>${perfRaw ? pfRawTable(cur) : ''}</div></div>${cur.k === 'delinq' && typeof pfDqHtml === 'function' ? pfDqHtml(cur, adm) : ''}`;
 }
 
 function renderPerf(){
@@ -338,6 +340,8 @@ function renderPerf(){
       else if (a === 'raw'){ perfRaw = !perfRaw; renderPerf(); }
       else if (a === 'input') pfOpenIn();
       else if (a === 'goal') pfOpenTg();
+      else if (a === 'dq' && typeof dqOpen === 'function') dqOpen(b.dataset.d);
+      else if (a === 'dqsel'){ perfSel = b.dataset.d; renderPerf(); }
       else if (a === 'liq') pfOpenLq();
       else if (a === 'goliq'){ const nb = document.querySelector('#divBtns [data-div="liq"]'); if (nb) nb.click(); }
     });
@@ -411,7 +415,8 @@ $('pfInPanel').addEventListener('click', async (ev) => {
   if (b.dataset.f === 'close') return pfCloseIn();
   const date = $('pfDate').value;
   if (b.dataset.f === 'del'){
-    if (!confirm(`${date} 실적을 삭제할까요?`)) return;   // 규제유동성비율은 유동성관리에서 올린 보고서가 원본이라 함께 지우지 않는다
+    const nDq = typeof dqOf === 'function' ? dqOf(date).length : 0;
+    if (!confirm(`${date} 실적을 삭제할까요?${nDq ? `\n(이 날짜의 연체율 변동사항 ${nDq}건도 함께 지워져요)` : ''}`)) return;   // 규제유동성비율은 유동성관리에서 올린 보고서가 원본이라 함께 지우지 않는다
     const { error } = await sb.from('perf_daily').delete().eq('base_date', date);
     if (error) return alert(error.message);
     pfCloseIn(); toast('삭제했어요'); return loadPerf();
@@ -425,6 +430,7 @@ $('pfInPanel').addEventListener('click', async (ev) => {
   b.disabled = false;
   if (error) return alert(error.message);
   perfSel = date; pfCloseIn(); toast('📊 실적을 저장했어요'); await loadPerf();
+  if (typeof dqAfterSave === 'function') dqAfterSave(date);   // 연체율이 바뀌었으면 변동사항 입력창을 이어서 연다
 });
 
 // ---------- 연 목표 · 전년말 기준값 (관리자, 연 1회) ----------
