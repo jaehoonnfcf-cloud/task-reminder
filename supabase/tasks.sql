@@ -1113,3 +1113,10 @@ alter publication supabase_realtime add table public.budget_years, public.budget
 -- 예산편성: 과목별 금리(rate/prate) · 기준일까지 실적(avg = 평잔, int = 이자) 저장 허용 (기존 DB 반영용)
 alter table public.budget_vals drop constraint if exists budget_vals_col_check;
 alter table public.budget_vals add constraint budget_vals_col_check check (col in ('prev','nov','plan','rate','prate','avg','int'));
+
+-- 연체채권 계좌 여러 건: 채무자(debt_cases) 한 건 안에 계좌 목록을 jsonb 배열로 저장
+--  [{acct_no, principal, repay_type, pay_cycle, maturity_date, loan_kind, overdue_since, fss_since, acceleration_date,
+--    asset_class, caution_date, fixed_below_date, prov_caution, prov_fixed}, ...]
+--  같은 이름의 debt_cases 칸에는 화면이 계좌를 합친 대표값(원금·충당 합계, 가장 빠른 날짜, 가장 나쁜 건전성)을 함께 저장한다.
+--  연락·방문 이력(debt_logs)은 지금처럼 채무자 단위. accounts 가 비어 있는 예전 채권은 채권 칸 그대로를 계좌1로 보여준다.
+alter table public.debt_cases add column if not exists accounts jsonb check (accounts is null or jsonb_typeof(accounts) = 'array');
