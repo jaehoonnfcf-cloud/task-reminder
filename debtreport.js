@@ -15,6 +15,17 @@ const dbrSt = (st) => !st ? '' : st.d > 0 ? `D-${st.d}` : st.d === 0 ? '오늘' 
 const dbrSch = (c) => dbSpecial(c) ? `<div class="ln">편입 ${c.special_date ? dbrDot(c.special_date) : '-'}</div>` : dbMiles(c).map(m => `<div class="ln"><span class="lb">${m.label}</span> ${m.st ? `<b>${dbrDot(m.date)}</b> <small>${dbrSt(m.st)}</small>` : '<span class="mu">-</span>'}</div>`).join('');
 const dbrAccL = (c) => { const a = dbAccel(c); return `<div class="ln"><span class="lb">기한이익</span> ${a ? `<b>${dbrDot(c.acceleration_date)}</b> <small>${dbrSt(a)}</small>` : '<span class="mu">-</span>'}</div>`; };
 const dbrSince = (c) => dbSpecial(c) ? '<b>특수채권</b>' : `<div class="ln"><span class="lb">내부</span> ${c.overdue_since ? `<b>${dbrDot(c.overdue_since)}</b>` : '<span class="mu">-</span>'}</div><div class="ln"><span class="lb">타행</span> ${c.other_bank_since ? `<b${dbOtherEarly(c) ? ' class="lt"' : ''}>${dbrDot(c.other_bank_since)}</b>` : '<span class="mu">-</span>'}</div>${dbrAccL(c)}`;
+// 계좌별 현황표 (계좌가 2건 이상인 채무자의 상세 면)
+const dbrAcctTable = (c) => {
+  const sp = dbSpecial(c), dt = (d, st) => d ? `<b>${dbrDot(d)}</b>${st ? ` <small>${dbrSt(st)}</small>` : ''}` : '<span class="mu">-</span>';
+  const rows = dbAccts(c).map(a => sp ? `<tr><td class="nw">계좌${a._i + 1}</td><td>${esc(a.acct_no || '-')}</td><td class="r">${esc(dbrNum(a.principal))}</td></tr>`
+    : `<tr><td class="nw"><b>계좌${a._i + 1}</b>${a.acct_no ? `<div class="sm">${esc(a.acct_no)}</div>` : ''}</td><td class="r nw">${esc(dbrNum(a.principal))}</td><td class="sm2">${dbHasCond(a) ? esc(dbCondTxt(a)) : '<span class="mu">-</span>'}</td>
+      <td class="nw"><div class="ln"><span class="lb">내부</span> ${dt(a.overdue_since)}</div><div class="ln"><span class="lb">금감원</span> ${dt(a.fss_since)}</div></td><td class="r nw">${esc(dbrDays(a))}</td>
+      <td class="nw">${dt(a.acceleration_date, dbAccel(a))}</td><td class="c nw">${dbrCls(a)}</td><td class="nw sch">${dbrSch(a)}</td></tr>`).join('');
+  const sum = c.principal === null ? '-' : `${dbrNum(c.principal)}`;
+  return `<h2>계좌별 현황 <span class="cnt">(${dbAcctN(c)}건)</span></h2><table class="t acc">${sp ? `<thead><tr><th style="width:12%">계좌</th><th>계좌번호 · 과목</th><th style="width:22%">연체원금(원)</th></tr></thead><tbody>${rows}<tr><td class="c" colspan="2"><b>합계</b></td><td class="r"><b>${esc(sum)}</b></td></tr></tbody>`
+    : `<thead><tr><th style="width:13%">계좌</th><th style="width:11%">연체원금(원)</th><th>대출 조건</th><th style="width:14%">연체일자</th><th style="width:8%">연체일수</th><th style="width:12%">기한이익상실</th><th style="width:8%">건전성</th><th style="width:16%">요주의 / 고정이하</th></tr></thead><tbody>${rows}<tr><td class="c"><b>합계</b></td><td class="r"><b>${esc(sum)}</b></td><td colspan="6"></td></tr></tbody>`}</table>`;
+};
 const dbrNo = (c) => `채권-${String(c.id).padStart(4, '0')}`;
 const dbrDays = (c) => c.status === '종결' || !dbHasSince(c) ? '-' : dbDays(c) < 0 ? `D${dbDays(c)}` : `${dbDays(c).toLocaleString('ko-KR')}일`;
 
@@ -45,7 +56,7 @@ function dbrReportHtml(opt){
     const late = act.filter(c => c.next_action_date && c.next_action_date < today).length;
     const rows = cases.map((c, i) => {
       const lg = dbLogs(c)[0], nx = c.status === '종결' ? null : c.next_action_date;
-      return `<tr class="${c.status === '종결' ? 'end' : ''}"><td class="c">${i + 1}</td><td class="c">${esc(c.scope)}</td><td class="nm">${esc(c.debtor_name)}</td><td class="nw">${dbrSince(c)}</td><td class="r nw">${esc(dbrDays(c))}</td><td class="r">${esc(dbrNum(c.principal))}</td><td class="c nw">${dbrCls(c)}</td><td class="nw sch">${dbrSch(c)}</td><td class="c">${esc(c.assignee_email ? nameOf(c.assignee_email) : '-')}</td>
+      return `<tr class="${c.status === '종결' ? 'end' : ''}"><td class="c">${i + 1}</td><td class="c">${esc(c.scope)}</td><td class="nm">${esc(c.debtor_name)}${dbMulti(c) ? `<div class="sm">계좌 ${dbAcctN(c)}건</div>` : ''}</td><td class="nw">${dbrSince(c)}</td><td class="r nw">${esc(dbrDays(c))}</td><td class="r">${esc(dbrNum(c.principal))}</td><td class="c nw">${dbrCls(c)}</td><td class="nw sch">${dbrSch(c)}</td><td class="c">${esc(c.assignee_email ? nameOf(c.assignee_email) : '-')}</td>
         <td>${lg ? `<b>${esc(lg.log_date.slice(5).replace('-', '/'))}</b> ${esc(dbKindTxt(lg))}<div class="sm">${esc(lg.body)}</div>${dbHasAct(lg) ? `<div class="sm">📌 ${lg.action_date ? esc(lg.action_date.slice(5).replace('-', '/')) + ' ' : ''}${esc(lg.action_note || '')}</div>` : ''}` : '<span class="mu">-</span>'}</td>
         <td>${c.manage_note ? esc(c.manage_note) : '<span class="mu">-</span>'}</td>
         <td>${c.status === '종결' ? `<span class="mu">종결${c.closed_at ? ' ' + esc(String(c.closed_at).slice(0, 10)) : ''}</span>` : nx ? `<b${nx < today ? ' class="lt"' : ''}>${esc(nx.slice(5).replace('-', '/'))}</b>${nx < today ? ' (지연)' : ''}${c.next_action_note ? `<div class="sm">${esc(c.next_action_note)}</div>` : ''}` : '<span class="mu">미정</span>'}</td></tr>`;
@@ -66,7 +77,8 @@ function dbrReportHtml(opt){
       return `<div class="page brk">${head('연체채권사후관리기록부', `관리번호 <b>${esc(dbrNo(c))}</b> · 기준일 ${esc(today)} (${dbrDow(today)})`)}
         <div class="cust"><div><div class="l">채무자</div><div class="n">${esc(c.debtor_name)}</div></div><div class="tag">${esc(c.scope)} · ${closed ? '종결' : '진행중'}</div></div>
         <h2>기본 사항</h2>
-        <table class="t">${dbSpecial(c) ? `<tr><td class="k">채권구분</td><td><b>특수채권</b></td><td class="k">특수채권편입일자</td><td>${c.special_date ? esc(dbrDate(c.special_date)) : '미입력'}</td></tr>` : `<tr><td class="k">내부연체기준일</td><td>${c.overdue_since ? esc(dbrDate(c.overdue_since)) : '미입력'}</td><td class="k">연체일수</td><td>${esc(dbrDays(c))}</td></tr>
+        <table class="t">${dbSpecial(c) ? `<tr><td class="k">채권구분</td><td><b>특수채권</b></td><td class="k">특수채권편입일자</td><td>${c.special_date ? esc(dbrDate(c.special_date)) : '미입력'}</td></tr>` : dbMulti(c) ? `<tr><td class="k">계좌</td><td><b>${dbAcctN(c)}건</b> <span class="mu">(아래 계좌별 현황)</span></td><td class="k">타행연체일자</td><td>${c.other_bank_since ? esc(dbrDate(c.other_bank_since)) : '없음'}</td></tr>
+          ${dbRights(c).length ? `<tr><td class="k">권리침해사항</td><td colspan="3">${dbRights(c).map(r => `${esc(r.kind)} ${r.amount ? esc(dbWon(r.amount)) : '-'}${r.case_no || r.note ? ` (${esc([r.case_no, r.note].filter(Boolean).join(', '))})` : ''}`).join(' · ')}${dbRights(c).length > 1 ? ` → 합계 <b>${esc(dbWon(dbRightsSum(c)))}</b>` : ''}</td></tr>` : ''}` : `<tr><td class="k">내부연체기준일</td><td>${c.overdue_since ? esc(dbrDate(c.overdue_since)) : '미입력'}</td><td class="k">연체일수</td><td>${esc(dbrDays(c))}</td></tr>
           <tr><td class="k">상환기일(만기)</td><td colspan="3">${c.maturity_date ? esc(dbrDate(c.maturity_date)) : '미입력'}</td></tr>
           <tr><td class="k">금감원연체일자</td><td>${c.fss_since ? esc(dbrDate(c.fss_since)) : '미입력'}</td><td class="k">타행연체일자</td><td>${c.other_bank_since ? `${esc(dbrDate(c.other_bank_since))}${dbOtherEarly(c) ? ' <b>(내부연체기준일보다 빠름)</b>' : ''}` : '없음'}</td></tr>
           <tr><td class="k">자산건전성</td><td>${c.asset_class ? `<b>${esc(c.asset_class)}</b>` : '미분류'}</td><td class="k">요주의 분류일</td><td>${c.caution_date ? `${esc(dbrDate(c.caution_date))} <b>(${esc(dbCaution(c).txt)})</b>` : dbNoCaution(c) ? '해당없음' : '미정'}</td></tr>
@@ -74,8 +86,9 @@ function dbrReportHtml(opt){
           ${dbHasProv(c) ? `<tr><td class="k">추가충당 예정</td><td colspan="3">요주의 전환 시 <b>${esc(dbWon(c.prov_caution || 0))}</b> · 고정이하 전환 시 +${esc(dbWon(c.prov_fixed || 0))} → 누적 <b>${esc(dbWon(Number(c.prov_caution || 0) + Number(c.prov_fixed || 0)))}</b></td></tr>` : ''}
           ${dbRights(c).length ? `<tr><td class="k">권리침해사항</td><td colspan="3">${dbRights(c).map(r => `${esc(r.kind)} ${r.amount ? esc(dbWon(r.amount)) : '-'}${r.case_no || r.note ? ` (${esc([r.case_no, r.note].filter(Boolean).join(', '))})` : ''}`).join(' · ')}${dbRights(c).length > 1 ? ` → 합계 <b>${esc(dbWon(dbRightsSum(c)))}</b>` : ''}</td></tr>` : ''}
           <tr><td class="k">고정이하분류일</td><td>${c.fixed_below_date ? `${esc(dbrDate(c.fixed_below_date))} <b>(${esc(dbFixed(c).txt)})</b>` : '미정'}</td><td class="k">기한이익상실일</td><td>${c.acceleration_date ? `${esc(dbrDate(c.acceleration_date))} <b>(${esc(dbAccel(c).txt)})</b>` : '미정'}</td></tr>`}
-          <tr><td class="k">연체 원금</td><td>${c.principal === null ? '-' : `${esc(dbrNum(c.principal))}원`}</td><td class="k">담당자</td><td>${esc(c.assignee_email ? nameOf(c.assignee_email) : '-')}</td></tr>
+          <tr><td class="k">연체 원금${dbMulti(c) ? '<br><small>(합계)</small>' : ''}</td><td>${c.principal === null ? '-' : `${esc(dbrNum(c.principal))}원`}</td><td class="k">담당자</td><td>${esc(c.assignee_email ? nameOf(c.assignee_email) : '-')}</td></tr>
           <tr><td class="k">등록</td><td>${esc(nameOf(c.created_by))} · ${esc(String(c.created_at).slice(0, 10))}</td><td class="k">${closed ? '종결일' : '다음 조치 예정'}</td><td>${closed ? esc(c.closed_at ? String(c.closed_at).slice(0, 10) : '-') : c.next_action_date ? `${esc(dbrDate(c.next_action_date))}${nx && nx.d < 0 ? ` <b class="lt">(${nx.txt})</b>` : ''}${c.next_action_note ? `<div class="sm">${esc(c.next_action_note)}</div>` : ''}` : '미정'}</td></tr></table>
+        ${dbMulti(c) ? dbrAcctTable(c) : ''}
         ${c.manage_note ? `<h2>관리내역</h2><div class="memo">${esc(c.manage_note)}</div>` : ''}
         ${c.memo ? `<h2>메모</h2><div class="memo">${esc(c.memo)}</div>` : ''}
         <h2>연락·방문 이력 <span class="cnt">(${logs.length}건${periodTxt ? ' · ' + (opt.from || '처음') + ' ~ ' + (opt.to || '현재') : ''})</span></h2>
@@ -101,6 +114,7 @@ function dbrReportHtml(opt){
   .cust .tag{border:1.5px solid #111;border-radius:99px;padding:3px 14px;font-weight:700;font-size:13px;white-space:nowrap}
   h2{font-size:13.5px;margin:13px 0 5px;padding-left:9px;border-left:5px solid #111}h2 .cnt{font-size:11.5px;font-weight:500;color:#555}
   .memo{border:1px solid #444;padding:6px 10px;white-space:pre-wrap;min-height:26px}
+  table.acc td{font-size:11px;padding:3px 5px}table.acc td.sm2{font-size:10.5px}table.acc .nw{white-space:nowrap}table.acc .ln .lb{min-width:3em}
   table.log td.bd,table.log td.act{white-space:pre-wrap;word-break:break-all}table.log td.act{font-size:11.5px}table.log .dn{color:#2f6f3e;font-size:10.5px}
   .foot{margin-top:10px;font-size:11px;color:#666;text-align:center}`;
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>연체채권사후관리기록부</title>${link}<style>${css}</style></head><body>${summary}${detail}</body></html>`;
