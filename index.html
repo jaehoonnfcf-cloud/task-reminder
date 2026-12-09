@@ -841,6 +841,7 @@
   </div>
   <label id="fTitleLabel">고객명</label><input id="fTitle" />
   <div id="fLoanRow"><label>대출금액 (백만원 단위)</label><input id="fAmt" inputmode="numeric" placeholder="예: 300 (= 3억원)" autocomplete="off" />
+  <label>실행예정일 <span class="muted" style="font-weight:400">(선택 · 비우면 미정 — 경영기획 › 자금운영관리 ‘대출 실행예정 현황’에 자동 반영)</span></label><input id="fExec" type="date" />
   <label>심사구분 <span style="color:var(--danger)">*</span></label>
   <select id="fRev"><option value="">선택하세요 (필수)</option><option value="가계대출">가계대출</option><option value="사업자대출">사업자대출</option><option value="정책자금">정책자금</option></select>
   <div id="fBizRow" style="display:none"><label>사업자 구분 <span style="color:var(--danger)">*</span></label><select id="fBiz"><option value="">선택하세요 (필수)</option><option value="임대사업자">임대사업자</option><option value="임대 外 사업자">임대 外 사업자</option></select></div>
@@ -1054,6 +1055,7 @@
     if (error){ $('list').innerHTML = `<div class="empty">${esc(error.message)}</div>`; return; }
     tasks = data || [];
     render();
+    if (typeof fdOnTasks === 'function') fdOnTasks();   // 자금운영관리 5번(대출 실행예정)에 대출취급 변경 반영
     loadRecentComments();
     if (openId) { const t = byId(openId); if (t) renderDetail(t); else closeDetail(); }
   }
@@ -1709,7 +1711,7 @@
     const cur = steps[curIdx(t)];
     let body = '';
     if (t.detail) body += `<div class="kv"><div class="k">상세</div><div class="v">${esc(t.detail)}</div></div>`;
-    const info = [loan && t.loan_amount != null && `대출금액: ${fmtAmt(t.loan_amount)}`, loan && t.review_type && `심사: ${t.review_type}${t.biz_type ? '(' + t.biz_type + ')' : ''}`, loan && t.coll_kind && `담보구분: ${t.coll_kind}${t.coll_detail ? '(' + t.coll_detail + ')' : ''}`, loan && t.collateral && `담보: ${t.collateral}`, t.directed_by && `요청: ${t.directed_by}`, !loan && t.due_date && `기한: ${t.due_date}`].filter(Boolean).join('  ·  ');
+    const info = [loan && t.loan_amount != null && `대출금액: ${fmtAmt(t.loan_amount)}`, loan && t.review_type && `심사: ${t.review_type}${t.biz_type ? '(' + t.biz_type + ')' : ''}`, loan && t.coll_kind && `담보구분: ${t.coll_kind}${t.coll_detail ? '(' + t.coll_detail + ')' : ''}`, loan && t.collateral && `담보: ${t.collateral}`, loan && t.due_date && `실행예정일: ${t.due_date}`, t.directed_by && `요청: ${t.directed_by}`, !loan && t.due_date && `기한: ${t.due_date}`].filter(Boolean).join('  ·  ');
     if (info) body += `<div class="kv"><div class="k">정보</div><div class="v">${esc(info)}</div></div>`;
     if (loan){
       const lastDone = [...steps].reverse().find(s => s.done_at), dropped = isDropped(t);
@@ -1872,7 +1874,7 @@
     $('fRev').value = t ? (t.review_type || '') : ''; $('fBiz').value = t ? (t.biz_type || '') : ''; $('fCk').value = t ? (t.coll_kind || '') : ''; fSyncLoan(t ? t.coll_detail : ''); $('fCa').value = t ? (t.coll_area || '') : ''; $('fPv').value = t ? (t.preview_type || '') : ''; fSyncLoan(t ? t.coll_detail : '');
     { const o = $('fScope').querySelector('option[value="통합"]'), cr = fdiv === 'credit' && !(t && t.scope === '통합'); o.hidden = o.disabled = cr; }   // 대출취급 등록·수정: 본점 / 지점만
     $('fScope').value = t ? (t.scope || '') : '';
-    $('fTitle').value = t ? t.title : ''; $('fDetail').value = t ? (t.detail || '') : ''; fillRequesters(t ? t.directed_by : ''); $('fDue').value = t ? (t.due_date || '') : '';
+    $('fTitle').value = t ? t.title : ''; $('fDetail').value = t ? (t.detail || '') : ''; fillRequesters(t ? t.directed_by : ''); $('fDue').value = t ? (t.due_date || '') : ''; $('fExec').value = t && t.task_type === 'loan' ? (t.due_date || '') : '';
     const cur = new Set(t ? t.work_task_assignees.map(a => a.email) : [me]);
     // 담당자 후보: 해당 업무구분 권한이 있는 사람 (이미 배정된 사람은 유지)
     $('fAsg').innerHTML = members.filter(m => permOf(fdiv, m) || cur.has(m.email))
@@ -1895,7 +1897,7 @@
     const patch = { title, detail: $('fDetail').value.trim() || null, scope, directed_by: $('fBy').value || null, due_date: $('fDue').value || null };
     const isLoanForm = formMode === 'edit' ? byId(editId) && byId(editId).task_type === 'loan' : $('fType').value === 'loan';
     if (isLoanForm){
-      delete patch.due_date;   // 대출 업무에는 기한이 없음
+      patch.due_date = $('fExec').value || null;   // 대출 업무: due_date = 실행예정일 (기한 알림 대상 아님, 자금운영관리 5번으로 연동)
       const raw = $('fAmt').value.replace(/[,\s]/g, '');
       if (raw && !/^\d+$/.test(raw)) return alert('대출금액은 백만원 단위의 숫자(정수)로 입력해주세요. 예: 300 (= 3억원)');
       patch.loan_amount = raw ? +raw : null;
@@ -2322,7 +2324,7 @@
 <script src="debt.js?v=49"></script>
 <script src="debtreport.js?v=26"></script>
 <script src="survey.js?v=12"></script>
-<script src="fund.js?v=4"></script>
+<script src="fund.js?v=5"></script>
 <script src="budget.js?v=17"></script><script src="budget_pnl.js?v=7"></script><script src="plan.js?v=1"></script>
 <script src="rti.js?v=7"></script>
 <script src="deposit.js?v=5"></script>
@@ -2332,7 +2334,7 @@
 <script src="orig.js?v=2"></script>
 <script src="loanreport.js?v=14"></script>
 <script src="loancheck.js?v=9"></script>
-<script src="cover.js?v=1"></script>
+<script src="cover.js?v=2"></script>
 <script src="liquidity.js?v=6"></script>
 <script src="links.js?v=2"></script>
 <script src="pageview.js?v=1"></script>

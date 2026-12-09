@@ -1,6 +1,7 @@
 // 경영기획 > 자금운영관리 — 기존 엑셀(자금운영현황)의 7개 항목을 기준일자별로 입력·보관하고, 합계·연동값을 자동 계산한다.
 // 1 자금조달 및 운영 · 2 중앙회 자금현황 · 3 법인자금현황 · 4 대외예치금현황 · 5 대출 실행예정현황 · 6 자금집행 예정내역 · 7 기타사항
-// 기준일자마다 한 건(fund_days.data JSON)으로 저장하고, 새 날짜는 직전 기록을 복사해서 시작한다. 사후관리 권한자(perm_debt)·관리자만 조회·입력.
+// 기준일자마다 한 건(fund_days.data JSON)으로 저장하고, 새 날짜는 직전 기록을 복사해서 시작한다.
+// 5번 대출 실행예정은 대출취급(work_tasks, task_type='loan')의 진행 중 대출을 자동으로 불러온다 (실행예정일 = 대출 건의 due_date). 사후관리 권한자(perm_debt)·관리자만 조회·입력.
 // 전역(sb, $, esc, me, kstToday, toast, debtCan)과 appraisal.js 의 apPreview / apSettings / AP_FONT 를 함께 쓴다.
 
 let fdDays = new Map(), fdDay = '', fdDraft = null, fdDirty = false, fdLoaded = false;
@@ -23,7 +24,7 @@ const fdRateFor = (day) => fdRates.find(r => r.eff_date <= day) || null;   // fd
 const FD_RATE_HEAD = (right, extra = '') => `<tr><th rowspan="2" style="vertical-align:bottom">기준일자</th><th rowspan="2" style="${right}vertical-align:bottom">일시자금</th><th colspan="6" style="text-align:center;border-bottom:1px solid var(--line)">정기예탁금</th><th rowspan="2" style="${right}vertical-align:bottom">환담보예치금</th><th rowspan="2" style="${right}vertical-align:bottom">상환준비금</th>${extra}</tr>
   <tr>${['1개월', '3개월', '6개월', '12개월', '24개월', '36개월'].map(n => `<th style="${right}">${n}</th>`).join('')}</tr>`;
 const fdPct = (v) => v === null || v === undefined || v === '' ? '-' : `${Number(v)}%`;
-const FD_LOANKINDS = ['일반대출', '예탁금대출', '주택담보대출', '기타'];
+const FD_LOANKINDS = ['일반대출', '예탁금대출', '주택담보대출', '정책자금', '기타'];
 const FD_S1 = {   // 자금조달·운영 행: auto = 다른 항목에서 가져오는 연동값 (기본 모드가 manual 인 행은 엑셀처럼 직접 입력, 연동값은 참고로 표시)
   src: [{ key: 'central', label: '중앙회일시자금', def: 'auto' }, { key: 'ext', label: '대외예치금(농협-요구불)', def: 'manual' }, { key: 'term1', label: '정기예탁금(1개월)', def: 'manual' }, { key: 'recv', label: '사업미수금', def: 'manual', noAuto: true }],
   ops: [{ key: 'loan', label: '대출', def: 'auto' }, { key: 'min', label: '민관협력과', def: 'auto' }, { key: 'corp', label: '법인자금지출', def: 'auto' }],
@@ -73,6 +74,73 @@ function fdCalc(d, day){
   return { s2, s3, s4, s5, s6, s1: { auto, val, mode, srcSum, opsSum, diff: srcSum - opsSum } };
 }
 
+// ---------- 5. 대출 실행예정: 대출취급(진행 중인 대출 건)에서 자동으로 가져오기 ----------
+// 연결 행(src = 대출 건 id)은 대출취급의 구분·성명·과목·금액·실행예정일을 따라가고, 담당자가 고친 칸(ov)은 고친 값을 유지한다.
+// ✕로 지운 연결 행은 s5.skip 에 남겨 다시 들어오지 않게 한다. 대출취급에 없는 건(예탁금대출 등)은 지금처럼 수기 행으로 입력.
+// 자동 반영: 아직 저장 안 한 기준일, 또는 오늘 이후 기준일만 (지난 기록은 '대출취급 다시 반영' 버튼으로만 바뀜)
+const FD_SYNC_F = ['scope', 'name', 'kind', 'amt', 'date'];   // date = 실행예정일 + 미정 체크
+let fdSyncNote = null;
+const fdLoanList = () => (typeof tasks !== 'undefined' && Array.isArray(tasks) ? tasks : []).filter(t => t.task_type === 'loan');
+const fdLoanOpen = (t) => !isDropped(t) && curIdx(t) < stepsOf(t).length;
+function fdLoanKind(t){
+  if (t.review_type === '정책자금') return '정책자금';
+  if (t.coll_kind === '부동산' && (t.coll_detail === '아파트' || t.coll_detail === '주택')) return '주택담보대출';
+  return '일반대출';
+}
+const fdLoanVals = (t) => ({ scope: t.scope === '지점' ? '지점' : '본점', name: t.title || '', kind: fdLoanKind(t), amt: t.loan_amount != null ? Number(t.loan_amount) * 1e6 : 0, date: t.due_date || '', tbd: !t.due_date });
+const fdSyncEq = (r, v, f) => f === 'date' ? (r.date || '') === v.date && !!r.tbd === v.tbd : f === 'amt' ? fdN(r.amt) === v.amt : (r[f] ?? '') === v[f];
+const fdSyncSet = (r, v, f) => { if (f === 'date'){ r.date = v.date; r.tbd = v.tbd; } else r[f] = v[f]; };
+const fdSyncShow = (v, f) => f === 'amt' ? `${fdW(v.amt)}원` : f === 'date' ? (v.tbd ? '미정' : v.date) : v[f];
+// 연결 상태: open(진행 중) / done(실행 완료) / drop(미진행) / gone(대출취급에서 삭제됨) / null(대출 목록을 아직 못 불러옴)
+function fdLoanState(id){
+  const all = fdLoanList(); if (!all.length) return null;
+  const t = all.find(x => x.id === id); if (!t) return { st: 'gone' };
+  if (isDropped(t)) return { st: 'drop', t };
+  const s = stepsOf(t), ci = curIdx(t);
+  if (ci >= s.length){ const at = s.length ? s[s.length - 1].done_at : null; return { st: 'done', t, at: at && typeof kstDay === 'function' ? kstDay(at) : '' }; }
+  return { st: 'open', t, step: s[ci].name, ci };
+}
+const fdAutoSync = () => !fdDays.has(fdDay) || fdDay >= kstToday();
+function fdSyncLoans(d){
+  const res = { add: 0, upd: 0 }, all = fdLoanList(); if (!all.length || !d) return res;
+  const s5 = d.s5; s5.skip = (s5.skip || []).filter(id => { const t = all.find(x => x.id === id); return t && fdLoanOpen(t); });   // 끝난 건은 제외 목록에서도 정리
+  for (const t of all.filter(fdLoanOpen).sort((a, b) => a.id - b.id)){
+    if (s5.skip.includes(t.id)) continue;
+    const v = fdLoanVals(t), r = s5.rows.find(x => x.src === t.id);
+    if (!r){
+      s5.rows = s5.rows.filter(x => x.src || x.name || fdN(x.amt) || x.note);   // 빈 수기 행(양식 기본 행)은 치움
+      s5.rows.push({ ...v, note: '', src: t.id, ov: {} }); res.add++; continue;
+    }
+    let ch = false;
+    FD_SYNC_F.forEach(f => { if (r.ov && r.ov[f]) return; if (!fdSyncEq(r, v, f)){ fdSyncSet(r, v, f); ch = true; } });
+    if (ch) res.upd++;
+  }
+  return res;
+}
+// 화면에 보이는 기준일에 대출취급 내역을 반영 (auto = 자동 반영 조건일 때만)
+function fdSyncNow(auto){
+  if (!fdDraft || (auto && !fdAutoSync())) return null;
+  const r = fdSyncLoans(fdDraft);
+  if (r.add || r.upd){ fdDirty = true; fdSyncNote = r; }
+  return r;
+}
+// index.html 의 loadTasks 가 대출 목록을 새로 불러오면 부른다: 자금운영 화면이 열려 있고 입력 중이 아니면 자동 반영
+function fdOnTasks(){
+  const el = $('fund'); if (!el || !el.dataset.ready || !fdDraft || el.offsetParent === null) return;
+  if (el.contains(document.activeElement) && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  const r = fdSyncNow(true); if (r && (r.add || r.upd)) fdRerender(); else fdRefreshS5Links();
+}
+function fdRefreshS5Links(){   // 연결 상태 표시만 다시 그림
+  document.querySelectorAll('#fund [data-lk]').forEach(x => { x.innerHTML = fdLinkBadge(fdLoanState(+x.dataset.lk)); });
+}
+function fdLinkBadge(s){
+  if (!s) return '<span class="fdlk">🔗 대출취급</span>';
+  if (s.st === 'open') return `<span class="fdlk" title="대출취급 ${s.ci + 1}단계">🔗 ${esc(s.step)} 진행 중</span>`;
+  if (s.st === 'done') return `<span class="fdlk done" title="대출취급에서 5단계 대출실행이 완료된 건이에요">✅ 실행 완료${s.at ? ' ' + esc(s.at.slice(5).replace('-', '/')) : ''}</span>`;
+  if (s.st === 'drop') return '<span class="fdlk drop" title="대출취급에서 미진행 처리된 건이에요">⛔ 미진행</span>';
+  return '<span class="fdlk drop" title="대출취급에서 삭제됐거나 볼 수 없는 건이에요">대출취급에 없음</span>';
+}
+
 (function(){
   const st = document.createElement('style');
   st.textContent = `
@@ -87,6 +155,9 @@ function fdCalc(d, day){
   .fdt td.num{ text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; font-weight:700; } .fdt td.lab{ font-weight:700; white-space:nowrap; } .fdt .past input{ background:#fff0f0; }
   .fdx{ border:0; background:transparent; cursor:pointer; color:var(--muted); font-size:15px; padding:4px 6px; }
   .fdlink{ font-size:12px; color:var(--accent); cursor:pointer; border:0; background:transparent; font-weight:700; padding:2px 4px; } .fdauto{ font-size:11.5px; font-weight:700; color:#5b21b6; background:#ede9fe; border-radius:99px; padding:2px 8px; cursor:pointer; border:0; }
+  .fdlk{ display:inline-block; font-size:11.5px; font-weight:700; color:#5b21b6; background:#ede9fe; border-radius:99px; padding:2px 8px; white-space:nowrap; } .fdlk.done{ color:#05603a; background:#d1fadf; } .fdlk.drop{ color:#b42318; background:#fee4e2; }
+  .fdt tr.lk td:first-child{ box-shadow:inset 3px 0 0 #a78bfa; } .fddf{ font-size:11.5px; color:#7a5200; margin-top:2px; white-space:nowrap; } .fddf button{ border:0; background:transparent; color:var(--accent); cursor:pointer; font:inherit; font-weight:700; padding:0 3px; }
+  .fdsync{ background:#f3efff; color:#3b1d8f; border-radius:14px; padding:9px 13px; font-size:13px; margin-bottom:8px; display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; }
   .fdhint{ font-size:12px; color:var(--muted); margin-top:4px; } .fdwarn{ background:#fff3c4; color:#7a5200; border-radius:14px; padding:10px 14px; font-size:13.5px; font-weight:700; }
   .fdtwo{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; } .fdhist{ width:100%; border-collapse:collapse; font-size:13px; min-width:640px; } .fdhist th{ font-size:12px; color:var(--muted); text-align:right; padding:5px 8px; } .fdhist td{ text-align:right; padding:6px 8px; border-top:1px solid var(--line); cursor:pointer; font-variant-numeric:tabular-nums; } .fdhist th:first-child,.fdhist td:first-child{ text-align:left; font-weight:700; } .fdhist tr.on td{ background:#fff3c4; }
   @media (max-width:980px){ .fdsum{ grid-template-columns:repeat(2,minmax(0,1fr)); } .fdtwo{ grid-template-columns:1fr; } }`;
@@ -111,6 +182,7 @@ function fdPick(day, keep){
   const base = fdBlank(); fdDraft = rec ? Object.assign(base, fdClone(rec.data)) : base;
   ['s1', 's2', 's3', 's4', 's5', 's6'].forEach(k => { if (!fdDraft[k]) fdDraft[k] = fdBlank()[k]; });
   if (!keep) fdDirty = false;
+  fdSyncNote = null; fdSyncNow(true);   // 대출취급 → 5. 대출 실행예정 자동 반영
 }
 const fdPrevSaved = (day) => [...fdDays.keys()].filter(k => k < day).sort().pop();
 
@@ -129,6 +201,13 @@ function renderFund(){
   const A = (p, label = '＋ 행 추가') => `<button class="btn small" type="button" data-act="add" data-p="${p}" style="margin-top:8px">${label}</button>`;
   const o = (k) => `<span data-o="${k}"></span>`;
   const s1row = (r) => `<tr><td class="lab">${esc(r.label)}</td><td style="min-width:200px">${r.noAuto ? M(`s1.amt.${r.key}`, d.s1.amt[r.key]) : `<div data-o="s1m.${r.key}"></div>`}</td><td>${T(`s1.due.${r.key}`, d.s1.due[r.key], '만기일')}</td><td>${T(`s1.note.${r.key}`, d.s1.note[r.key], '비고')}</td></tr>`;
+  const lkRows = d.s5.rows.filter(r => r.src), lkSt = lkRows.map(r => fdLoanState(r.src)), fin = lkSt.filter(x => x && x.st !== 'open').length, skipN = (d.s5.skip || []).length, noLoans = !fdLoanList().length;
+  const s5bar = (fdSyncNote || fin || skipN || noLoans) ? `<div class="fdsync">${[
+    fdSyncNote && `🔄 대출취급에서 ${[fdSyncNote.add && `새 대출 <b>${fdSyncNote.add}건</b>`, fdSyncNote.upd && `변경 <b>${fdSyncNote.upd}건</b>`].filter(Boolean).join(' · ')}을 반영했어요 — 확인하고 💾 저장하세요`,
+    fin && `<span>실행 완료·미진행된 연결 건 <b>${fin}건</b></span><button class="btn small" type="button" data-act="s5clean">목록에서 정리</button>`,
+    skipN && `<span>지워서 제외한 대출 ${skipN}건</span><button class="fdlink" type="button" data-act="s5unskip">다시 불러오기</button>`,
+    noLoans && !lkRows.length && '<span>대출취급에서 불러올 진행 중 대출이 없어요 (또는 아직 불러오는 중이에요).</span>',
+  ].filter(Boolean).join('<span style="opacity:.4">|</span>')}</div>` : '';
   el.innerHTML = `<div class="fdbar"><button class="btn small" data-n="-1">◀</button><input type="date" id="fdDate" value="${esc(day)}" /><button class="btn small" data-n="1">▶</button><button class="btn small" data-n="0">오늘</button>
       <span class="fdchips">${recent.map(k => `<button data-day="${k}" class="${k === day ? 'on' : ''}" title="저장된 기준일">${k.slice(5).replace('-', '/')}(${fdDow(k)})</button>`).join('')}</span><span style="flex:1"></span>
       <span class="muted" id="fdState" style="font-size:12.5px"></span>${prev ? `<button class="btn small" data-act="copy" title="${prev} 기록을 지금 화면으로 불러와요">📋 전일자 불러오기 <span class="muted" style="font-weight:500">(${prev.slice(5).replace('-', '/')})</span></button>` : ''}<button class="btn small" data-act="print">🖨 인쇄</button>${saved ? '<button class="btn small danger" data-act="delday">이 날짜 삭제</button>' : ''}<button class="btn small primary" data-act="save">💾 저장</button></div>
@@ -163,9 +242,13 @@ function renderFund(){
       ${d.s4.rows.map((r, i) => `<tr><td style="width:96px">${S(`s4.rows.${i}.scope`, r.scope, ['본점', '지점'])}</td><td>${T(`s4.rows.${i}.kind`, r.kind, '요구불')}</td><td>${T(`s4.rows.${i}.acct`, r.acct, '계좌번호')}</td><td>${M(`s4.rows.${i}.amt`, r.amt)}</td><td>${T(`s4.rows.${i}.due`, r.due, '만기일')}</td><td>${T(`s4.rows.${i}.note`, r.note, '예: 농협')}</td><td>${d.s4.rows.length > 1 ? X('s4.rows', i) : ''}</td></tr>`).join('')}
       <tr class="tot"><td class="lab">합 계</td><td colspan="2" class="muted" style="font-size:12px" data-o="s4.by"></td><td class="num" data-o="s4.total"></td><td colspan="3"></td></tr></tbody></table></div>${A('s4.rows')}</div>
 
-    <div class="fdsec"><h3>5. 대출 실행예정 현황 <small>(실행예정일이 지난 행은 붉게 표시 — 실행했다면 ✕로 지우세요)</small></h3><div class="fdsc"><table class="fdt"><thead><tr><th>구분</th><th>성명</th><th>과목</th><th>금액</th><th>실행예정일</th><th>미정</th><th>비고</th><th></th></tr></thead><tbody>
-      ${d.s5.rows.map((r, i) => `<tr class="${!r.tbd && r.date && r.date < day ? 'past' : ''}"><td style="width:96px">${S(`s5.rows.${i}.scope`, r.scope, ['본점', '지점'])}</td><td>${T(`s5.rows.${i}.name`, r.name, '성명')}</td><td>${S(`s5.rows.${i}.kind`, r.kind, FD_LOANKINDS).replace('<select', '<select style="min-width:120px"')}</td><td>${M(`s5.rows.${i}.amt`, r.amt)}</td><td>${D_(`s5.rows.${i}.date`, r.date)}</td><td style="text-align:center"><input type="checkbox" data-p="s5.rows.${i}.tbd" data-t="check" ${r.tbd ? 'checked' : ''} style="width:20px;min-height:0;-webkit-appearance:auto;appearance:auto" /></td><td>${T(`s5.rows.${i}.note`, r.note, '비고')}</td><td>${d.s5.rows.length > 1 ? X('s5.rows', i) : ''}</td></tr>`).join('')}
-      <tr class="tot"><td class="lab">합 계</td><td colspan="2" data-o="s5.cnt"></td><td class="num" data-o="s5.total"></td><td colspan="4" class="muted" style="font-size:12px" data-o="s5.by"></td></tr></tbody></table></div>${A('s5.rows', '＋ 대출 추가')}<div class="fdhint" data-o="s5.hint"></div></div>
+    <div class="fdsec"><h3>5. 대출 실행예정 현황 <small>(대출취급에 등록된 진행 중 대출을 자동으로 불러와요 · 고친 칸은 고친 값 유지 · 실행예정일이 지난 행은 붉게)</small> <button class="btn small" type="button" data-act="s5sync" style="margin-left:auto" title="대출취급의 진행 중 대출을 지금 다시 불러와 반영해요 (직접 고친 칸은 그대로 둬요)">🔄 대출취급 다시 반영</button></h3>
+      ${s5bar}<div class="fdsc"><table class="fdt"><thead><tr><th>구분</th><th>성명</th><th>과목</th><th>금액</th><th>실행예정일</th><th>미정</th><th>비고</th><th>대출취급</th><th></th></tr></thead><tbody>
+      ${d.s5.rows.map((r, i) => { const lt = r.src ? fdLoanState(r.src) : null, v = lt && lt.t ? fdLoanVals(lt.t) : null;
+        const df = (f) => v && r.ov && r.ov[f] && !fdSyncEq(r, v, f) ? `<div class="fddf" title="대출취급 등록값과 달라요">취급 ${esc(fdSyncShow(v, f))}<button type="button" data-act="s5reset" data-i="${i}" data-f="${f}" title="대출취급 값으로 되돌리기">↺</button></div>` : '';
+        return `<tr class="${!r.tbd && r.date && r.date < day ? 'past' : ''}${r.src ? ' lk' : ''}"><td style="width:96px">${S(`s5.rows.${i}.scope`, r.scope, ['본점', '지점'])}${df('scope')}</td><td>${T(`s5.rows.${i}.name`, r.name, '성명')}${df('name')}</td><td>${S(`s5.rows.${i}.kind`, r.kind, FD_LOANKINDS.includes(r.kind) || !r.kind ? FD_LOANKINDS : [...FD_LOANKINDS, r.kind]).replace('<select', '<select style="min-width:120px"')}${df('kind')}</td><td>${M(`s5.rows.${i}.amt`, r.amt)}${df('amt')}</td><td>${D_(`s5.rows.${i}.date`, r.date)}${df('date')}</td><td style="text-align:center"><input type="checkbox" data-p="s5.rows.${i}.tbd" data-t="check" ${r.tbd ? 'checked' : ''} style="width:20px;min-height:0;-webkit-appearance:auto;appearance:auto" /></td><td>${T(`s5.rows.${i}.note`, r.note, '비고')}</td><td ${r.src ? `data-lk="${r.src}"` : ''}>${r.src ? fdLinkBadge(lt) : '<span class="muted" style="font-size:12px">수기</span>'}</td><td>${d.s5.rows.length > 1 || r.src ? X('s5.rows', i) : ''}</td></tr>`; }).join('')}
+      <tr class="tot"><td class="lab">합 계</td><td colspan="2" data-o="s5.cnt"></td><td class="num" data-o="s5.total"></td><td colspan="5" class="muted" style="font-size:12px" data-o="s5.by"></td></tr></tbody></table></div>${A('s5.rows', '＋ 수기 대출 추가')}<div class="fdhint" data-o="s5.hint"></div>
+      <div class="fdhint">🔗 = 대출취급과 연결된 행 (대출취급에서 금액·실행예정일을 고치면 여기도 따라 바뀌어요) · 대출취급에 없는 건(예탁금대출 등)은 ‘수기 대출 추가’로 입력 · 연결 행을 ✕로 지우면 이 목록에 다시 불러오지 않아요</div></div>
 
     <div class="fdsec"><h3>6. 자금집행 예정내역 <small>(대출실행은 5번에서 기준일이 속한 달의 예정분을 자동 합산 · 미정 제외)</small></h3><div class="fdsc"><table class="fdt"><thead><tr><th>구분</th><th>내역</th><th>금액</th><th>비고</th><th></th></tr></thead><tbody>
       <tr><td class="lab">대출실행</td><td data-o="s6.loanLabel"></td><td style="min-width:200px" data-o="s6.loanCell"></td><td>${T('s6.loanNote', d.s6.loanNote, '비고')}</td><td></td></tr>
@@ -238,13 +321,35 @@ function fdWire(el){
     const a = e.target.closest('[data-act]'); if (!a) return;
     const act = a.dataset.act, d = fdDraft;
     if (act === 'add'){ const arr = fdGet(d, a.dataset.p); arr.push(fdNewRow(a.dataset.p)); fdDirty = true; return fdRerender(); }
-    if (act === 'del'){ const arr = fdGet(d, a.dataset.p); arr.splice(+a.dataset.i, 1); fdDirty = true; return fdRerender(); }
+    if (act === 'del'){
+      const arr = fdGet(d, a.dataset.p), r = arr[+a.dataset.i];
+      if (a.dataset.p === 's5.rows' && r && r.src){   // 연결 행: 진행 중인 대출이면 다시 불러오지 않도록 제외 목록에 남김
+        const s = fdLoanState(r.src); if (s && s.st === 'open'){ if (!confirm(`${r.name || '이 대출'} 건을 이 목록에서 뺄까요?\n(대출취급에서는 그대로 진행 중이에요. 다시 넣으려면 '다시 불러오기')`)) return; (d.s5.skip ||= []).includes(r.src) || d.s5.skip.push(r.src); }
+      }
+      arr.splice(+a.dataset.i, 1); fdDirty = true; return fdRerender();
+    }
+    if (act === 's5sync'){
+      if (!fdLoanList().length) return toast('대출취급에서 불러올 대출이 없어요');
+      const r = fdSyncLoans(d); fdSyncNote = r.add || r.upd ? r : null; if (fdSyncNote) fdDirty = true;
+      toast(fdSyncNote ? '🔄 대출취급 내역을 반영했어요' : '대출취급과 이미 같아요 (직접 고친 칸은 그대로 뒀어요)'); return fdRerender();
+    }
+    if (act === 's5reset'){
+      const r = d.s5.rows[+a.dataset.i], s = r && r.src && fdLoanState(r.src); if (!s || !s.t) return;
+      const f = a.dataset.f; if (r.ov) delete r.ov[f]; fdSyncSet(r, fdLoanVals(s.t), f); fdDirty = true; return fdRerender();
+    }
+    if (act === 's5unskip'){ d.s5.skip = []; const r = fdSyncLoans(d); fdSyncNote = r.add || r.upd ? r : null; fdDirty = true; return fdRerender(); }
+    if (act === 's5clean'){
+      const gone = d.s5.rows.filter(r => { const s = r.src && fdLoanState(r.src); return s && s.st !== 'open'; });
+      if (!gone.length) return;
+      if (!confirm(`실행 완료·미진행된 대출 ${gone.length}건을 목록에서 지울까요?\n${gone.map(r => '· ' + (r.name || '(성명 없음)')).join('\n')}`)) return;
+      d.s5.rows = d.s5.rows.filter(r => !gone.includes(r)); fdDirty = true; toast(`${gone.length}건을 정리했어요`); return fdRerender();
+    }
     if (act === 'mode'){ d.s1.mode[a.dataset.k] = a.dataset.m; fdDirty = true; return fdRefresh(); }
     if (act === 'loanmode'){ d.s6.loanMode = a.dataset.m; if (a.dataset.m === 'manual' && !fdN(d.s6.loanAmt)) d.s6.loanAmt = fdCalc(d, fdDay).s5.month; fdDirty = true; return fdRefresh(); }
     if (act === 'copy'){
       const p = fdPrevSaved(fdDay); if (!p) return alert('불러올 이전 기록이 없어요.');
       if ((fdDays.has(fdDay) || fdDirty) && !confirm(`지금 화면의 ${fdDays.has(fdDay) ? '저장된 ' : ''}내용을 ${p} (${fdDow(p)}) 기록으로 바꿀까요?\n(저장 전까지는 원래 기록이 그대로 남아 있어요)`)) return;
-      fdDraft = Object.assign(fdBlank(), fdClone(fdDays.get(p).data)); fdDirty = true; toast(`📋 ${p} 기록을 불러왔어요. 바뀐 금액만 고쳐서 저장하세요`); return renderFund();
+      fdDraft = Object.assign(fdBlank(), fdClone(fdDays.get(p).data)); fdDirty = true; fdSyncNote = null; fdSyncNow(false); toast(`📋 ${p} 기록을 불러왔어요. 바뀐 금액만 고쳐서 저장하세요`); return renderFund();
     }
     if (act === 'applyrate'){
       const r = fdRateFor(fdDay); if (!r) return alert('적용할 금리표가 없어요. 아래 중앙회 금리표에 먼저 입력하세요.');
@@ -277,6 +382,8 @@ function fdWire(el){
     const ty = t.dataset.t; let v;
     if (ty === 'money'){ t.value = fdComma(t.value); v = fdMon(t.value); } else if (ty === 'check') v = t.checked; else v = t.value;
     fdSet(fdDraft, p, v); fdDirty = true;
+    { const m = p.match(/^s5\.rows\.(\d+)\.(\w+)$/), r = m && fdDraft.s5.rows[+m[1]], f = m && (m[2] === 'tbd' ? 'date' : m[2]);   // 연결 행에서 고친 칸은 이후 대출취급 값으로 덮어쓰지 않음
+      if (r && r.src && FD_SYNC_F.includes(f)) (r.ov ||= {})[f] = true; }
     if (ty === 'check' || ty === 'date' || (t.tagName === 'SELECT')) { if (p.startsWith('s5.rows')) return fdRerender(); }
     fdRefresh();
   });
@@ -295,7 +402,7 @@ async function fdSave(btn){
   const row = { day: fdDay, data: fdDraft, updated_by: me, updated_at: new Date().toISOString() };
   const { error } = await sb.from('fund_days').upsert(row, { onConflict: 'day' });
   btn.disabled = false; if (error) return alert('저장하지 못했어요: ' + error.message);
-  fdDirty = false; toast('💾 저장했어요'); await loadFund(); renderFund();
+  fdDirty = false; fdSyncNote = null; toast('💾 저장했어요'); await loadFund(); renderFund();
 }
 
 // ---------- 인쇄 (엑셀 자금운영현황 서식) ----------

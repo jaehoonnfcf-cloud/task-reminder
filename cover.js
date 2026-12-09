@@ -44,7 +44,7 @@ function loanCoverHtml(t){
   <h2>접수 내역</h2>
   <table class="t"><tr><td class="k">신청일자</td><td>${esc(cvDate(t.created_at))}</td><td class="k">요청자</td><td>${esc(t.directed_by || '-')}</td></tr>
     <tr><td class="k">담당자</td><td>${esc(asg)}</td><td class="k">등록자</td><td>${esc(nameOf(t.created_by))}</td></tr>
-    <tr><td class="k">처리 기한</td><td>${esc(t.due_date ? `${t.due_date} (${cvDow(t.due_date)})` : '-')}</td><td class="k">미진행 처리일</td><td>${esc(cvDate(t.dropped_at))}</td></tr></table>
+    <tr><td class="k">${t.task_type === 'loan' ? '실행예정일' : '처리 기한'}</td><td>${esc(t.due_date ? `${t.due_date} (${cvDow(t.due_date)})` : '-')}</td><td class="k">미진행 처리일</td><td>${esc(cvDate(t.dropped_at))}</td></tr></table>
   <h2>미진행 사유</h2>
   <div class="reason"><div class="st">⛔ ${esc(ds ? ds.name : '-')} 단계에서 미진행 · 처리자 ${esc(nameOf(t.dropped_by))}</div><div class="tx">${esc(t.drop_reason || '(사유 미기재)')}</div></div>
   <h2>진행 경과</h2>
