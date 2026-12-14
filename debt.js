@@ -325,7 +325,7 @@ function dbNext(c){
   .dbrt.big{ padding:10px 14px 11px; border-radius:16px; max-width:520px; } .dbrt.big .l{ font-size:12.5px; } .dbrt.big .it{ font-size:14.5px; } .dbrt.big .it b, .dbrt.big .sm b{ font-size:18px; } .dbrt.big .sm{ font-size:13px; }
   .dfrt{ display:grid; grid-template-columns:110px 1fr 1.3fr auto; gap:6px; align-items:center; margin-top:8px; padding-top:8px; border-top:1px dashed var(--line); } .dfrt:first-child{ border-top:0; padding-top:0; } .dfrt .nt{ grid-column:1 / 4; } .dfrt select, .dfrt input{ margin:0; } .dfrt .x{ border:0; background:transparent; font-size:16px; color:var(--muted); cursor:pointer; padding:4px 6px; }
   @media (max-width:560px){ .dfrt{ grid-template-columns:1fr 1fr auto; } .dfrt .cn, .dfrt .nt{ grid-column:1 / 3; } }
-  .dbrow.sel{ box-shadow:0 0 0 2px #ecc57a, var(--sh); }
+  .dbrow.sel{ box-shadow:0 0 0 2px #2563c9, var(--sh); }
   .dbinfo{ margin-top:14px; display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px 18px; }
   .dbinfo .k{ font-size:12px; color:var(--muted); font-weight:600; } .dbinfo .v{ font-size:15px; font-weight:600; margin-top:2px; word-break:break-word; }
   .dbsec{ margin-top:20px; background:var(--field); border-radius:16px; padding:14px 16px; }

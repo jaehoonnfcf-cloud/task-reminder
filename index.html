@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
-<meta name="theme-color" content="#f0ebe1" />
+<meta name="theme-color" content="#f4f8fc" />
 <meta name="apple-mobile-web-app-title" content="할일요정" />
 <link rel="icon" href="favicon.svg" type="image/svg+xml" />
 <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32" />
@@ -14,6 +14,9 @@
 <script>try { if (navigator.standalone === true) document.documentElement.classList.add('ios-sa'); } catch (e) {}</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.css" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;600;700;800&family=Gowun+Dodum&display=swap" />
 <style>
   :root{
     --ink:#172b4d; --muted:#626f86; --line:#e4e6ea; --accent:#0c66e4; --accent-soft:#e9f2ff;
@@ -22,8 +25,8 @@
   *{ box-sizing:border-box; }
   html{ -webkit-text-size-adjust:100%; }
   html{ overflow-y:scroll; scrollbar-gutter:stable; }   /* 화면(업무구분)마다 세로 스크롤바 유무가 달라 가로폭이 흔들리지 않도록 항상 자리를 둔다 */
-  html{ background:#f0ebe1; }
-  body{ margin:0; color:var(--ink); background:#f0ebe1; -webkit-tap-highlight-color:transparent;
+  html{ background:#f4f8fc; }
+  body{ margin:0; color:var(--ink); background:#f4f8fc; -webkit-tap-highlight-color:transparent;
     font-family:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Segoe UI',sans-serif; letter-spacing:-0.01em; }
   td, th, .chip, .pl, .num{ font-variant-numeric:tabular-nums; }   /* 숫자 폭 고정: 표·기한·진행률 줄맞춤 */
   button,input,select,textarea{ font-family:inherit; font-size:16px; color:var(--ink); }
@@ -234,7 +237,7 @@
   @media (min-width:761px){ #app[data-div="deposit"] #tiles{ grid-template-columns:repeat(5,1fr); } }
   .asg2{ display:flex; align-items:center; gap:12px; padding:10px 0; border-top:1px solid var(--line,#eee); flex-wrap:wrap; } .asg2:first-of-type{ border-top:0; }
   .asg2i{ flex:1; min-width:150px; display:flex; flex-direction:column; gap:3px; font-size:14px; } .asg2b{ display:flex; gap:6px; flex-wrap:wrap; }
-  .stp{ font-size:13px; color:#6e685d; } .stp.on{ color:#2f7d4f; font-weight:700; } .asg2.ack .stp.on:first-of-type{ color:#3678b4; }
+  .stp{ font-size:13px; color:#55606e; } .stp.on{ color:#2f7d4f; font-weight:700; } .asg2.ack .stp.on:first-of-type{ color:#3678b4; }
   .go.ack{ background:#3678b4; color:#fff; }
   .av.done::after{ content:'✓'; position:absolute; right:-5px; bottom:-5px; width:14px; height:14px; border-radius:50%; background:var(--green); color:#fff; font-size:9px; line-height:14px; text-align:center; border:1.5px solid #fff; }
   .chip{ display:inline-flex; align-items:center; gap:4px; font-size:13px; font-weight:700; padding:3px 9px; border-radius:6px; background:#091e420f; color:#44546f; white-space:nowrap; }
@@ -297,11 +300,11 @@
   :root{
     --ink:#16181d; --muted:#626879; --line:#eceef3; --accent:#5b4bff; --accent-soft:#eceaff;
     --danger:#ce1d23; --danger-soft:#fdecec; --warn:#975a00; --warn-soft:#fff3dc; --green:#0d783b; --green-soft:#e6f7ee;
-    --bg:#f0ebe1; --chipbg:#f1eee7; --field:#f6f4ef;
+    --bg:#f4f8fc; --chipbg:#e9eff6; --field:#f5f8fc;
     --sh:0 1px 2px rgba(20,24,40,.04),0 10px 28px rgba(20,24,40,.07),inset 0 1px 0 #fff;
     --sh-hover:0 1px 2px rgba(20,24,40,.05),0 16px 38px rgba(20,24,40,.11),inset 0 1px 0 #fff;
   }
-  #login,#app,#app[data-div]{ background:radial-gradient(1100px 480px at 50% -140px,#fff 0%,rgba(255,255,255,0) 70%),#f0ebe1 !important; }
+  #login,#app,#app[data-div]{ background:radial-gradient(1100px 480px at 50% -140px,#fff 0%,rgba(255,255,255,0) 70%),#f4f8fc !important; }
   .muted{ color:var(--muted); }
   /* 입력 */
   input,textarea,select{ border:1px solid #e3e6ee; border-radius:14px; background-color:var(--field); }
@@ -336,7 +339,7 @@
   #wrap{ padding:6px 28px 48px; gap:16px; }
   /* 넓은 화면: 시세·뉴스 열이 맨 위(헤더 줄)부터 시작하고, 헤더(메뉴·새 업무·프로필)는 왼쪽 열 폭 안에서 우측 정렬 */
   @media (min-width:1500px){
-    body{ background:radial-gradient(1100px 480px at 50% -140px,#fff 0%,rgba(255,255,255,0) 70%),#f0ebe1; }
+    body{ background:radial-gradient(1100px 480px at 50% -140px,#fff 0%,rgba(255,255,255,0) 70%),#f4f8fc; }
     #app[style*="flex"]{ display:grid !important; grid-template-columns:minmax(0,1fr) 350px; grid-template-rows:auto auto 1fr; column-gap:18px; width:100%; max-width:1736px; margin:0 auto; padding:0 28px; align-content:start; }
     #app[style*="flex"] .bar{ grid-column:1; grid-row:1; max-width:none; margin:0; padding-left:0; padding-right:0; }
     #app[style*="flex"] #wrap{ display:contents; }
@@ -363,7 +366,7 @@
   #tiles,#ptiles{ gap:16px; }
   .tile{ background:#fff; border-radius:24px; padding:18px 20px; border:2px solid transparent; box-shadow:var(--sh); display:flex; flex-direction:column; align-items:flex-start; transition:box-shadow .15s, transform .15s; font-family:inherit; }
   .tile:hover{ background:#fff; box-shadow:var(--sh-hover); transform:translateY(-1px); }
-  .tile.sel{ border-color:#ecc57a; box-shadow:0 0 0 4px var(--accent-soft), var(--sh); }
+  .tile.sel{ border-color:#2563c9; box-shadow:0 0 0 4px var(--accent-soft), var(--sh); }
   .tile::before{ content:'📋'; display:grid; place-items:center; width:40px; height:40px; border-radius:14px; background:#fff; box-shadow:var(--sh); font-size:19px; margin-bottom:12px; }
   .tile.over::before{ content:'🔥'; } .tile.today::before{ content:'⏰'; } .tile.loan::before{ content:'📌'; }
   #ptiles .tile.loan::before{ content:'🔁'; } #ptiles .tile:not(.over):not(.today):not(.loan)::before{ content:'🗓'; }
@@ -505,7 +508,7 @@
      v3 대시보드형 개편 — 연보라 바깥 + 흰 앱 틀 / 웹 왼쪽 사이드바 / 모바일 하단 탭바 / 파스텔 요약 카드
      (기능·데이터 로직은 그대로 두고 스타일과 배치만 덧씌움)
      ===================================================================== */
-  :root{ --accent:#9a5b00; --accent-soft:#fcf1dc; --amber:#fdf0d5; --amber-ink:#7a4500; --shell:#f8f6f1; --lav:#f0ebe1;
+  :root{ --accent:#9a5b00; --accent-soft:#fcf1dc; --amber:#fdf0d5; --amber-ink:#7a4500; --shell:#f5f8fc; --lav:#f4f8fc;
     --sh:0 1px 2px rgba(60,45,20,.04),0 4px 14px rgba(60,45,20,.05); --sh-hover:0 1px 2px rgba(60,45,20,.05),0 8px 22px rgba(60,45,20,.09); }   /* 크림 바탕 + 앰버 포인트 + 브라운 글자, 그림자는 더 약하게 */
   html,body{ background:var(--lav); }
   .btn.primary,#newBtn,.go{ background:var(--amber); color:var(--amber-ink); font-weight:700; border:1px solid #f1d9a6; box-shadow:none; }
@@ -528,7 +531,7 @@
      · 오른쪽 열(접속자·시세·뉴스)은 현황판에서만 (1500px 이상)
      · 업무 상세는 오른쪽에서 겹쳐 나오는 서랍 → 열고 닫아도 화면 크기·배치가 바뀌지 않는다
      ===================================================================== */
-  .trow.sel{ box-shadow:0 0 0 2px #ecc57a, var(--sh); }
+  .trow.sel{ box-shadow:0 0 0 2px #2563c9, var(--sh); }
   @media (min-width:901px){ .thead.lcw,.trow.lcw{ grid-template-columns:58px minmax(200px,1fr) 350px 118px 0 150px; } }   /* 대출취급 진행 목록: 비어 있는 기한 칸 폭을 진행 칸(점검 표시 포함)에 합침 */
   @media (max-width:900px){ .trow.lcw .prog{ flex-wrap:wrap; } }
   @media (min-width:1360px){
@@ -539,7 +542,7 @@
     .bar .logo{ font-size:21px; padding:2px 10px 18px; }
     .divs{ display:flex; flex-direction:column; align-items:stretch; background:transparent; box-shadow:none; padding:0; margin:0; border-radius:0; gap:6px; }
     .divs button{ display:flex; align-items:center; gap:8px; text-align:left; padding:13px 14px; border-radius:12px; font-size:15px; font-weight:600; color:#44546f; }
-    .divs button:hover{ background:#f8f3e8; color:var(--ink); }
+    .divs button:hover{ background:#e6eef8; color:var(--ink); }
     .divs button.on,.divs button.on:hover{ background:var(--accent-soft); color:#7a4500; font-weight:800; }
     .divs .n{ margin-left:auto; }
     .bar .pill{ align-self:flex-start; }
@@ -549,7 +552,7 @@
   @media (min-width:1200px){
     /* 업무 상세 서랍: 화면 위에 겹쳐 나온다 (본문 크기·줄 배치는 그대로) */
     body.dock-open #detailOv{ position:fixed; inset:auto; top:20px; right:20px; bottom:20px; width:420px; padding:0; background:transparent; overflow:visible; z-index:50; }
-    body.dock-open #detailOv .panel{ max-width:none; width:100%; height:100%; margin:0; overflow-y:auto; border-radius:26px; padding:24px 22px; box-shadow:0 16px 50px rgba(60,45,20,.25); border:1px solid #e9e3d6; }
+    body.dock-open #detailOv .panel{ max-width:none; width:100%; height:100%; margin:0; overflow-y:auto; border-radius:26px; padding:24px 22px; box-shadow:0 16px 50px rgba(60,45,20,.25); border:1px solid #e2e9f1; }
     body.dock-open #detailPanel .steps{ flex-direction:column; flex-wrap:nowrap; gap:8px; }
     body.dock-open #detailPanel .step{ width:100%; border-radius:14px; }
   }
@@ -584,7 +587,7 @@
   .sbLogout{ display:none; }
   @media (min-width:1360px){
     .divs .lf .mi{ width:20px; height:20px; }
-    .divs button.on .mi{ stroke:#e8890c; }
+    .divs button.on .mi{ stroke:var(--accent); }
     .sbLogout{ display:flex; align-items:center; gap:12px; width:100%; margin-top:2px; padding:12px 14px; border:0; border-radius:12px; background:transparent; font-size:15px; font-weight:600; color:#b3412c; cursor:pointer; }
     .sbLogout:hover{ background:#fdf0ec; } .sbLogout .mi{ width:20px; height:20px; }
   }
@@ -616,23 +619,23 @@
   .smx-sec,#loanDash{ background:#fff; border-radius:22px; padding:14px; box-shadow:var(--sh); } .smx-t{ font-size:14px; font-weight:800; margin:2px 4px 10px; }
   .smx-cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; }
   .smx-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:14px; }
-  .smc{ border-radius:18px; padding:14px 16px 12px; background:#f1ede4; color:var(--ink); min-width:0; }
-  .smc.tt{ background:#ebe5d8; } .smc.t1{ background:#f1ede4; } .smc.t2{ background:#e6f0fa; } .smc.t3{ background:#fdecc8; } .smc.t4{ background:#fbe3dc; } .smc.t5{ background:#e1f1e3; }
+  .smc{ border-radius:18px; padding:14px 16px 12px; background:#eef3f9; color:var(--ink); min-width:0; }
+  .smc.tt{ background:#e4ecf6; } .smc.t1{ background:#eef3f9; } .smc.t2{ background:#e6f0fa; } .smc.t3{ background:#fdecc8; } .smc.t4{ background:#fbe3dc; } .smc.t5{ background:#e1f1e3; }
   .smc-h{ display:flex; align-items:center; gap:8px; font-size:14px; font-weight:800; min-width:0; } .smc-h span{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .smc-h i{ font-style:normal; width:22px; height:22px; border-radius:50%; background:rgba(255,255,255,.7); display:grid; place-items:center; font-size:12px; font-weight:800; flex:none; }
-  .smc-l{ margin-top:10px; font-size:12px; font-weight:600; color:#6b665c; }
-  .smc-v{ font-size:30px; font-weight:800; letter-spacing:-.03em; line-height:1.15; } .smc-v small{ font-size:14px; font-weight:700; margin-left:2px; color:#6b665c; }
-  .smc-s{ margin-top:3px; font-size:13px; font-weight:600; color:#6b665c; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .smc-rows{ margin-top:8px; } .smc-rows > div{ display:flex; justify-content:space-between; gap:8px; padding:5px 0; font-size:13px; border-top:1px solid rgba(60,45,20,.09); } .smc-rows > div span:first-child{ font-weight:700; } .smc-rows > div span:last-child{ color:#6b665c; white-space:nowrap; }
-  .smc-note{ margin-top:4px; font-size:12px; font-weight:600; color:#7b766b; }
+  .smc-l{ margin-top:10px; font-size:12px; font-weight:600; color:#55606e; }
+  .smc-v{ font-size:30px; font-weight:800; letter-spacing:-.03em; line-height:1.15; } .smc-v small{ font-size:14px; font-weight:700; margin-left:2px; color:#55606e; }
+  .smc-s{ margin-top:3px; font-size:13px; font-weight:600; color:#55606e; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .smc-rows{ margin-top:8px; } .smc-rows > div{ display:flex; justify-content:space-between; gap:8px; padding:5px 0; font-size:13px; border-top:1px solid rgba(60,45,20,.09); } .smc-rows > div span:first-child{ font-weight:700; } .smc-rows > div span:last-child{ color:#55606e; white-space:nowrap; }
+  .smc-note{ margin-top:4px; font-size:12px; font-weight:600; color:#5e6878; }
   .smw{ background:#fff; border-radius:22px; padding:18px 20px; box-shadow:var(--sh); min-width:0; }
   .smw h3{ margin:0 0 12px; font-size:15px; font-weight:800; display:flex; align-items:baseline; justify-content:space-between; gap:8px; } .smw h3 small{ font-size:12px; font-weight:600; color:var(--muted); white-space:nowrap; }
   .smw-empty{ color:var(--muted); font-size:13px; padding:18px 0; text-align:center; }
   .smb{ display:flex; flex-direction:column; gap:11px; } .smb-t{ display:flex; justify-content:space-between; gap:8px; font-size:13px; font-weight:700; } .smb-t span:last-child{ color:var(--muted); white-space:nowrap; } .smb-t span:first-child{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .smb-bar{ height:7px; border-radius:99px; background:#f1eee7; margin-top:5px; overflow:hidden; } .smb-bar i{ display:block; height:100%; border-radius:99px; }
-  .sml{ display:flex; flex-direction:column; } .sml-r{ display:flex; align-items:center; gap:10px; padding:10px 0; border-top:1px solid #f1eee7; font-size:13px; } .sml-r:first-child{ border-top:0; padding-top:2px; }
+  .smb-bar{ height:7px; border-radius:99px; background:#e9eff6; margin-top:5px; overflow:hidden; } .smb-bar i{ display:block; height:100%; border-radius:99px; }
+  .sml{ display:flex; flex-direction:column; } .sml-r{ display:flex; align-items:center; gap:10px; padding:10px 0; border-top:1px solid #e9eff6; font-size:13px; } .sml-r:first-child{ border-top:0; padding-top:2px; }
   .sml-r i{ width:8px; height:8px; border-radius:50%; flex:none; } .sml-r .tx{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; } .sml-r .tm{ color:var(--muted); font-size:12px; white-space:nowrap; }
-  .smn{ display:flex; flex-wrap:wrap; gap:10px 26px; margin-top:12px; padding-top:12px; border-top:1px solid #f1eee7; } .smn span{ display:block; font-size:12px; color:var(--muted); font-weight:600; } .smn b{ font-size:17px; font-weight:800; }
+  .smn{ display:flex; flex-wrap:wrap; gap:10px 26px; margin-top:12px; padding-top:12px; border-top:1px solid #e9eff6; } .smn span{ display:block; font-size:12px; color:var(--muted); font-weight:600; } .smn b{ font-size:17px; font-weight:800; }
   /* 감정 방식 선택(4개)·'이 대출 건으로 감정 의뢰' 버튼 */
   .apreq-btn{ display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:48px; border:0; border-radius:14px; background:#f3b84b; color:#3d2600; font-size:15px; font-weight:800; cursor:pointer; box-shadow:0 2px 8px rgba(243,184,75,.45); }
   .apreq-btn:hover{ background:#eeac35; } .apreq-btn span{ font-size:18px; line-height:1; }
@@ -643,7 +646,7 @@
   .rt-row .q-chg{ min-width:74px; } .rt-row{ align-items:center; }
   /* 모바일: 하단 탭바 */
   @media (max-width:760px){
-    #tabBar{ display:flex; position:fixed; left:0; right:0; bottom:0; z-index:60; padding:8px 6px calc(8px + env(safe-area-inset-bottom)); background:#fff; border-top:1px solid #e9e3d6; }
+    #tabBar{ display:flex; position:fixed; left:0; right:0; bottom:0; z-index:60; padding:8px 6px calc(8px + env(safe-area-inset-bottom)); background:#fff; border-top:1px solid #e2e9f1; }
     #tabBar button{ flex:1; position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; min-height:50px; border:0; background:transparent; font-size:12px; font-weight:600; color:#626f86; cursor:pointer; }
     #tabBar svg{ width:24px; height:24px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
     #tabBar .ti{ display:flex; align-items:center; justify-content:center; width:48px; height:30px; border-radius:15px; }
@@ -652,6 +655,84 @@
     #wrap{ padding-bottom:calc(96px + env(safe-area-inset-bottom)); }
     html,body{ background:var(--shell); }
   }
+  /* =====================================================================
+     밝고 친근한 테마 — 하늘빛 바탕, 맑은 파랑, 노란 강조
+     · 첫 화면은 '내 차례' 카드, 대출취급은 단계별 보드(목록으로 전환 가능)
+     · 큰 인사말만 고운돋움, 나머지는 고딕A1
+     ===================================================================== */
+  :root{ --bg:#f4f8fc; --lav:#f4f8fc; --shell:#eef4fb; --ink:#1c2533; --muted:#55606e; --line:#e2e9f1; --lane:#eaf1f9;
+    --accent:#2563c9; --accent-soft:#e7effc; --amber:#2563c9; --amber-ink:#fff; --sun:#ffe9a8; --sun-ink:#7a4b00;
+    --chipbg:#eef3f9; --field:#f5f8fc;
+    --sh:0 1px 2px rgba(28,37,51,.05),0 2px 8px rgba(28,37,51,.04); --sh-hover:0 2px 4px rgba(28,37,51,.06),0 8px 20px rgba(28,37,51,.08);
+    --font-ui:'Gothic A1','Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Segoe UI',sans-serif;
+    --font-display:'Gowun Dodum','Gothic A1',sans-serif; }
+  html,body{ background:var(--bg); }
+  body{ font-family:var(--font-ui); letter-spacing:0; }
+  .spark{ width:1.15em; height:1.15em; flex-shrink:0; vertical-align:-.18em; margin-right:.3em; }
+  .bar .logo,.login-card h1{ font-family:var(--font-display); font-weight:400; display:inline-flex; align-items:center; }
+
+  /* 버튼·선택 */
+  .btn.primary,#newBtn{ background:var(--accent); color:#fff; border:0; border-radius:99px; font-weight:700; }
+  .btn.primary:hover,#newBtn:hover{ background:#1d54ad; }
+  .go{ background:var(--accent-soft); color:var(--accent); border:0; border-radius:99px; font-weight:700; }
+  .go:hover{ background:#d8e5fa; }
+  .go.ack{ background:var(--accent); color:#fff; } .go.ack:hover{ background:#1d54ad; }
+  .seg button.on{ background:var(--accent); color:#fff; }
+  .divs button:hover{ background:#e6eef8; color:var(--ink); }
+  .divs button.on,.divs button.on:hover{ background:#fff; color:var(--accent); font-weight:800; box-shadow:var(--sh); }
+  .divs button.on .n{ background:var(--accent-soft); color:var(--accent); }
+  #navList button.on{ background:var(--accent-soft); color:var(--accent); } #navList button.on .nb{ background:#fff; color:var(--accent); }
+  .bar .whoBtn{ background:var(--shell); }
+  .trow{ border-radius:18px; }
+  .trow.sel{ box-shadow:0 0 0 2px var(--accent), var(--sh); }
+
+  /* 인사말: 화면에서 가장 먼저 읽히는 한 줄 */
+  #hello{ font-family:var(--font-display); font-weight:400; font-size:30px; line-height:1.35; letter-spacing:-.01em; }
+  #hello span{ display:inline-block; margin-top:4px; font-family:var(--font-ui); font-size:16px; font-weight:500; letter-spacing:0; color:var(--muted); }
+  #hello em{ font-style:normal; background:linear-gradient(transparent 60%, var(--sun) 60%); }
+  @media (max-width:760px){ #hello{ font-size:23px; } #hello span{ font-size:14px; } }
+
+  /* 내 차례 카드 */
+  #myTurn{ margin:2px 0 18px; }
+  .turn-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:14px; }
+  .turn-card{ display:flex; flex-direction:column; background:#fff; border-radius:18px; padding:16px 18px; box-shadow:var(--sh); cursor:pointer; min-width:0; }
+  .turn-card.over{ box-shadow:inset 0 0 0 2px #f4c0bc, var(--sh); }
+  .turn-card .k{ font-size:13px; color:var(--muted); }
+  .turn-card .t{ font-weight:700; font-size:16px; margin:2px 0 10px; overflow-wrap:anywhere; }
+  .turn-card .foot,.bcard .foot{ border-top:0; flex-wrap:nowrap; }   /* 모달 하단 .foot 스타일과 이름이 같아 선·여백을 지운다 */
+  .turn-card .foot{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:auto; padding-top:12px; }
+  .turn-card .go{ flex:none; width:auto; min-height:36px; padding:0 16px; }
+  .turn-more{ margin:10px 2px 0; font-size:13px; color:var(--muted); }
+  .dots{ display:flex; align-items:center; gap:6px; font-size:13px; color:var(--muted); }
+  .dots i{ width:10px; height:10px; border-radius:50%; background:var(--line); flex-shrink:0; }
+  .dots i.ok{ background:var(--accent); } .dots i.cur{ background:#fff; box-shadow:inset 0 0 0 3px var(--accent); }
+  .due{ font-size:13px; font-weight:700; white-space:nowrap; color:var(--ink); }
+  .due.over{ color:var(--danger); } .due.td{ color:var(--sun-ink); background:var(--sun); border-radius:99px; padding:2px 10px; }
+
+  /* 대출취급 단계별 보드 */
+  .board{ display:grid; grid-template-columns:repeat(5,minmax(210px,1fr)); gap:12px; overflow-x:auto; padding:2px 2px 8px; }
+  .lane{ background:var(--lane); border-radius:18px; padding:10px; min-width:0; }
+  .lh{ display:flex; justify-content:space-between; align-items:center; padding:4px 8px 10px; font-weight:800; }
+  .lh span{ background:#fff; color:var(--accent); border-radius:99px; font-size:12px; padding:0 9px; }
+  .bcard{ background:#fff; border-radius:14px; padding:12px 14px; margin-bottom:8px; box-shadow:var(--sh); cursor:pointer; }
+  .bcard.me{ box-shadow:inset 0 0 0 2px var(--accent), var(--sh); }
+  .bcard.sel{ outline:2px solid var(--accent); outline-offset:2px; }
+  .bcard .t{ font-weight:700; font-size:15px; overflow-wrap:anywhere; }
+  .meb{ display:inline-block; white-space:nowrap; margin-left:6px; font-size:12px; font-weight:700; color:var(--accent); }
+  .bcard .k{ margin-top:2px; font-size:13px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bcard .foot{ padding-top:0; display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:10px; }
+  .bcard .go{ width:100%; min-height:34px; margin-top:10px; }
+  /* 본점·지점·통합 구역 제목: 진한 띠 대신 옅은 바탕 */
+  .scope-h{ color:var(--ink); box-shadow:none; }
+  .scope-h .n{ background:#fff; color:inherit; }
+  .scope-h.sc-본점{ background:#e7effc; color:#1d4fa8; } .scope-h.sc-지점{ background:#e3f4e8; color:#166534; }
+  .scope-h.sc-통합{ background:#fff1cc; color:#7a4b00; } .scope-h.sc-미지정{ background:#eef1f5; color:#55606e; }
+  .lane-empty{ padding:10px 8px; font-size:13px; color:var(--muted); text-align:center; }
+  @media (max-width:760px){
+    .board{ grid-template-columns:repeat(5,82%); scroll-snap-type:x mandatory; margin:0 -12px; padding:2px 12px 8px; }
+    .lane{ scroll-snap-align:start; }
+  }
+
   /* =====================================================================
      인터랙션 다듬기 — 눌림 피드백, 모달·토스트 등장, 시트 곡선, 터치 호버, 모션 줄이기
      ===================================================================== */
@@ -668,7 +749,9 @@
   @media (hover:hover) and (pointer:fine){
     .tile:hover, .trow:hover{ transform:translateY(-1px); }
   }
-  .trow:active:not(:has(button:active, a:active, input:active)), .tile:active{ transform:scale(0.99); }
+  .trow:active:not(:has(button:active, a:active, input:active)), .tile:active,
+  .turn-card:active:not(:has(button:active)), .bcard:active:not(:has(button:active)){ transform:scale(0.99); }
+  .turn-card, .bcard{ transition:transform 160ms var(--ease-out), box-shadow 150ms ease; }
 
   /* 모달: 바탕은 흐려지며, 패널은 살짝 아래에서 떠오르듯 (가끔 쓰는 동작이라 짧게) */
   .ov{ transition:opacity 200ms var(--ease-out); }
@@ -690,7 +773,7 @@
 
   /* 모션 줄이기 설정: 위치·크기 움직임은 빼고, 이해를 돕는 페이드만 남긴다 */
   @media (prefers-reduced-motion: reduce){
-    .btn:active, .go:active, .x:active, .seg button:active, #tabBar button:active, .q-mg:active, .trow:active, .tile:active,
+    .btn:active, .go:active, .x:active, .seg button:active, #tabBar button:active, .q-mg:active, .trow:active, .tile:active, .turn-card:active, .bcard:active,
     .tile:hover, .trow:hover{ transform:none !important; }
     .ov > .panel{ transition:opacity 200ms ease; }
     @starting-style{ .ov > .panel{ transform:none; } .toast{ transform:translateX(-50%); } }
@@ -701,7 +784,7 @@
 </head>
 <body>
 <div id="login"><div class="login-card">
-  <h1>🧚 할일요정</h1>
+  <h1><svg class="spark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z" fill="#ffd34d" stroke="#c99400" stroke-width="1"/><circle cx="18.5" cy="17.5" r="1.6" fill="#8fb4ec"/><circle cx="6" cy="18" r="1" fill="#8fb4ec"/></svg>할일요정</h1>
   <p class="muted">등록된 이메일과 비밀번호로 로그인합니다.</p>
   <input id="emailInput" type="email" placeholder="이메일" aria-label="이메일" autocomplete="username" />
   <input id="pwInput" type="password" placeholder="비밀번호" aria-label="비밀번호" autocomplete="current-password" />
@@ -712,26 +795,26 @@
 <div id="app">
   <div class="bar">
     <button class="burger" id="navBurger" type="button" aria-label="메뉴 열기" aria-expanded="false" aria-controls="navOv"><span class="bg">☰</span><i class="bd"></i></button>
-    <span class="logo">🧚<span class="lt"> 할일요정</span></span><span class="curDiv" id="curDiv"></span>
+    <span class="logo"><svg class="spark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z" fill="#ffd34d" stroke="#c99400" stroke-width="1"/><circle cx="18.5" cy="17.5" r="1.6" fill="#8fb4ec"/><circle cx="6" cy="18" r="1" fill="#8fb4ec"/></svg><span class="lt">할일요정</span></span><span class="curDiv" id="curDiv"></span>
     <div id="sbClock"></div>
     <div class="divs" id="divBtns">
-      <button data-div="home"><span class="lf">📊 현황판</span><span class="ls">현황</span></button>
-      <button data-div="liq"><span class="lf">💧 유동성관리</span><span class="ls">유동성</span></button>
-      <button data-div="plan" id="planBtn" style="display:none"><span class="lf">📈 경영기획</span><span class="ls">기획</span></button>
-      <button data-div="deposit"><span class="lf">📋 공통업무</span><span class="ls">공통</span><span class="n" id="nDeposit"></span></button>
-      <button data-div="credit"><span class="lf">💰 대출취급</span><span class="ls">대출</span><span class="n" id="nCredit"></span></button>
-      <button data-div="appraisal"><span class="lf">🏛 담보심사</span><span class="ls">담보</span><span class="n" id="nAppraisal"></span></button>
-      <button data-div="debt" id="debtBtn"><span class="lf">🛠 사후관리</span><span class="ls">사후</span><span class="n" id="nDebt"></span></button>
-      <button data-div="personal"><span class="lf">🔒 개인업무</span><span class="ls">개인</span><span class="n" id="nPersonal"></span></button>
-      <button data-div="event"><span class="lf">🎉 이벤트</span><span class="ls">이벤트</span></button>
-      <button data-div="links"><span class="lf">🔗 업무 바로가기</span><span class="ls">바로가기</span></button>
+      <button data-div="home"><span class="lf">현황판</span><span class="ls">현황</span></button>
+      <button data-div="liq"><span class="lf">유동성관리</span><span class="ls">유동성</span></button>
+      <button data-div="plan" id="planBtn" style="display:none"><span class="lf">경영기획</span><span class="ls">기획</span></button>
+      <button data-div="deposit"><span class="lf">공통업무</span><span class="ls">공통</span><span class="n" id="nDeposit"></span></button>
+      <button data-div="credit"><span class="lf">대출취급</span><span class="ls">대출</span><span class="n" id="nCredit"></span></button>
+      <button data-div="appraisal"><span class="lf">담보심사</span><span class="ls">담보</span><span class="n" id="nAppraisal"></span></button>
+      <button data-div="debt" id="debtBtn"><span class="lf">사후관리</span><span class="ls">사후</span><span class="n" id="nDebt"></span></button>
+      <button data-div="personal"><span class="lf">개인업무</span><span class="ls">개인</span><span class="n" id="nPersonal"></span></button>
+      <button data-div="event"><span class="lf">이벤트</span><span class="ls">이벤트</span></button>
+      <button data-div="links"><span class="lf">업무 바로가기</span><span class="ls">바로가기</span></button>
     </div>
     <span class="spacer"></span>
     <span class="pill ro" id="roPill" style="display:none" title="이 업무구분에 대한 등록·수정 권한이 없습니다">👀 보기 전용</span>
     <button class="btn glass small" id="newBtn">＋ 새 업무</button>
     <span id="whoPh" style="display:none"></span><button class="whoBtn" id="who" title="내 프로필 (사진·이름 변경)"></button><button type="button" class="sbLogout" id="sbLogout"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></svg><span>로그아웃</span></button>
   </div>
-  <div id="navOv" aria-hidden="true"><div id="navSheet" role="dialog" aria-label="메뉴"><div class="nh"><b>🧚 할일요정</b><button type="button" class="nx" id="navClose" aria-label="메뉴 닫기">✕</button></div><div id="navList"></div></div></div>
+  <div id="navOv" aria-hidden="true"><div id="navSheet" role="dialog" aria-label="메뉴"><div class="nh"><b><svg class="spark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z" fill="#ffd34d" stroke="#c99400" stroke-width="1"/><circle cx="18.5" cy="17.5" r="1.6" fill="#8fb4ec"/><circle cx="6" cy="18" r="1" fill="#8fb4ec"/></svg>할일요정</b><button type="button" class="nx" id="navClose" aria-label="메뉴 닫기">✕</button></div><div id="navList"></div></div></div>
   <nav id="tabBar" aria-label="주 메뉴">
     <button type="button" data-tab="home"><span class="ti"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 8h6V4h-6z"/></svg></span>현황판</button>
     <button type="button" data-tab="deposit"><span class="ti"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg></span>공통업무<i class="tb" style="display:none"></i></button>
@@ -744,6 +827,7 @@
     <div id="hello"><div id="helloT"></div><span id="clockPh" style="display:none"></span><div id="clock"><div class="cdd"></div><div class="cdt"></div><div class="cd2"></div></div></div>
     <div id="home"><div id="cal"></div><div id="perf"></div></div>
     <div id="shared">
+    <div id="myTurn"></div>
     <div id="loanDash"></div>
     <div id="smBand"></div>
     <div id="tiles"></div>
@@ -754,6 +838,7 @@
         </div>
         <select id="scopeSel" aria-label="소속 구분"><option value="all">본점·지점·통합</option><option value="본점">본점</option><option value="지점">지점</option><option value="통합">통합</option></select>
         <div class="seg" id="stSeg"><button data-st="open">진행중 <span id="nStOpen"></span></button><button data-st="closed">✅ 완료내역 <span id="nStClosed"></span></button></div>
+        <div class="seg" id="viewSeg" style="display:none" aria-label="보기 방식"><button data-view="board">단계별</button><button data-view="list">목록</button></div>
         <div class="seg" id="sortSeg" style="display:none"><button data-sort="old">과거순</button><button data-sort="new">최신등록순</button></div>
         <select id="status" style="display:none" aria-label="상태"><option value="open">미완료</option><option value="closed">완료내역</option><option value="done">완료</option><option value="drop">미진행</option><option value="all">전체 상태</option></select>
         <label class="chk"><input type="checkbox" id="mine" /> 내 업무만</label>
@@ -924,7 +1009,7 @@
 
   // 업무 유형별 단계 (나중에 채권관리 등 유형을 추가할 때 여기에 추가)
   const LOAN_STEPS = ['대출상담', '대출신청', '감정평가', '내부결재', '대출실행'];
-  const GROUPS = [['over', '🔴 기한초과'], ['today', '🟠 오늘마감'], ['prog', '⚪ 진행중'], ['done', '✅ 완료'], ['drop', '⛔ 미진행']];
+  const GROUPS = [['over', '기한초과'], ['today', '오늘마감'], ['prog', '진행중'], ['done', '완료'], ['drop', '미진행']];
   const REQUESTERS = ['상무', '과장'];   // 요청자 선택 목록 (추가하려면 여기에 이름을 넣으세요)
   const PALETTE = ['#e2483d', '#d97706', '#1f845a', '#0c66e4', '#8250df', '#c9348c', '#0f7a8a', '#5e6c84'];
 
@@ -1158,7 +1243,7 @@
   // 본점 / 지점 구역 나누기 (대출취급·공통업무·담보심사·사후관리 공용) — 최상위 관리자가 본점·지점 내역을 따로 보도록
   // view = 화면에 그릴 건, all = 건수·금액 집계용, opt: { sel: 구분 필터 값, tong: 통합을 정식 구분으로 보일지, amt(arr) → 머리 오른쪽 문구, body(viewPart, allPart), empty }
   // 본점·지점(통합 허용 화면이면 통합까지)이 아닌 건이 혹시 있으면 맨 아래 '미지정'으로만 보여 준다.
-  const SCOPE_ORDER = [['본점', '🏢 본점'], ['지점', '🏬 지점'], ['통합', '🔗 통합'], ['미지정', '⚠ 본점·지점 미지정']];
+  const SCOPE_ORDER = [['본점', '본점'], ['지점', '지점'], ['통합', '통합'], ['미지정', '본점·지점 미지정']];
   function scopeSplit(view, all, opt){
     const sel = opt.sel || 'all', key = (x) => x.scope === '본점' || x.scope === '지점' || (opt.tong && x.scope === '통합') ? x.scope : '미지정';
     const keys = SCOPE_ORDER.filter(([k]) => k === '본점' || k === '지점' ? sel === 'all' || sel === k
@@ -1183,7 +1268,7 @@
     const personal = divn === 'personal', appr = divn === 'appraisal', debt = divn === 'debt', home = divn === 'home', ev = divn === 'event', liq = divn === 'liq', lnk = divn === 'links', plan = divn === 'plan';
     $('app').dataset.div = divn;
     const nm = (nameOf(me) || '').trim() || '담당자';
-    $('helloT').innerHTML = plan ? '경영기획이에요 📈<br><span>자금운영과 예산편성을 한곳에서</span>' : lnk ? '업무 바로가기예요 🔗<br><span>누르면 새 탭으로 열려요</span>' : liq ? '유동성 상황판이에요 💧<br><span>분기말 비율을 미리 보고 만기를 나눠요</span>' : ev ? '이벤트 일정이에요 🎉<br><span>검진·연차·반차를 겹치지 않게 골라요</span>' : home ? `안녕하세요, ${esc(nm)}님 👋<br><span>오늘의 조합 현황이에요</span>` : debt ? '사후관리 현황이에요 🛠<br><span>오늘 챙길 조치부터 확인해요</span>' : appr ? '새 의뢰 전에,<br><span>기존 기록부터 찾아볼까요? 🔍</span>' : personal ? '나만 보는 업무예요 🔒<br><span>오늘 할 일부터 확인해요</span>' : `안녕하세요, ${esc(nm)}님 👋<br><span>오늘 챙겨야 할 업무예요</span>`;
+    $('helloT').innerHTML = plan ? '경영기획이에요<br><span>자금운영과 예산편성을 한곳에서</span>' : lnk ? '업무 바로가기예요<br><span>누르면 새 탭으로 열려요</span>' : liq ? '유동성 상황판이에요<br><span>분기말 비율을 미리 보고 만기를 나눠요</span>' : ev ? '이벤트 일정이에요<br><span>검진·연차·반차를 겹치지 않게 골라요</span>' : home ? `안녕하세요, ${esc(nm)} 님<br><span>오늘의 조합 현황이에요</span>` : debt ? '사후관리 현황이에요<br><span>오늘 챙길 조치부터 확인해요</span>' : appr ? '새 의뢰 전에,<br><span>기존 기록부터 찾아볼까요?</span>' : personal ? '나만 보는 업무예요<br><span>오늘 할 일부터 확인해요</span>' : `안녕하세요, ${esc(nm)} 님<br><span>오늘 챙겨야 할 업무예요</span>`;
     $('home').style.display = home ? 'flex' : 'none'; $('shared').style.display = personal || appr || debt || home || ev || liq || lnk || plan ? 'none' : 'flex'; $('plan').style.display = plan ? 'flex' : 'none'; $('planBtn').style.display = typeof planCanView === 'function' && planCanView() ? '' : 'none'; $('links').style.display = lnk ? 'flex' : 'none'; $('event').style.display = ev ? 'flex' : 'none'; $('liq').style.display = liq ? 'flex' : 'none'; $('debt').style.display = debt ? 'flex' : 'none'; $('debtBtn').style.display = ''; $('personal').style.display = personal ? 'flex' : 'none'; $('appraisal').style.display = appr ? 'flex' : 'none'; $('rti').style.display = appr && typeof apTab !== 'undefined' && apTab === 'rti' ? 'flex' : 'none'; $('dep').style.display = appr && typeof apTab !== 'undefined' && apTab === 'dep' ? 'flex' : 'none'; $('fire').style.display = appr && typeof apTab !== 'undefined' && apTab === 'fire' ? 'flex' : 'none';
     document.querySelectorAll('#divBtns button').forEach(b => b.classList.toggle('on', b.dataset.div === divn));
     const pToday = kstToday(), pDue = ptasks.filter(t => !t.done_at && t.due_date && t.due_date <= pToday).length;
@@ -1201,6 +1286,59 @@
     renderRecentComments();
   }
 
+  // ---------- 내 차례 (대출취급·공통업무 맨 위) ----------
+  // 대출: 내가 담당인 진행 중 건 / 공통업무: 내가 아직 확인·완료하지 않은 건
+  const myTurnOf = (t) => isOpen(t) && (t.task_type === 'loan' ? isMine(t) : t.work_task_assignees.some(a => a.email === me && asgStage(a) < 2));
+  const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+  function dueBadge(t, today){
+    if (t.task_type === 'loan' || !t.due_date) return t.created_at ? `<span class="due">등록 ${fmtMD(kstDay(t.created_at))}</span>` : '';
+    const d = daysBetween(today, t.due_date);
+    return d < 0 ? `<span class="due over">${-d}일 지났어요</span>` : d === 0 ? '<span class="due td">오늘까지</span>' : `<span class="due">${fmtMD(t.due_date)}까지</span>`;
+  }
+  const stepDots = (t) => { const s = stepsOf(t), ci = curIdx(t); return `<div class="dots">${s.map((x, i) => `<i class="${x.done_at ? 'ok' : i === ci ? 'cur' : ''}"></i>`).join('')}<span>${s[ci] ? esc(s[ci].name) + ' 단계' : '전 단계 완료'}</span></div>`; };
+  function turnAct(t){
+    if (!canAct(t)) return '';
+    if (t.task_type === 'loan'){ const c = stepsOf(t)[curIdx(t)]; return c ? `<button class="go" data-go="step:${t.id}:${c.seq}">${esc(c.name)} 완료</button>` : ''; }
+    const my = t.work_task_assignees.find(a => a.email === me);
+    return !my ? '' : asgStage(my) === 0 ? `<button class="go ack" data-go="ack:${t.id}">확인</button>` : asgStage(my) === 1 ? `<button class="go" data-go="mine:${t.id}">완료</button>` : '';
+  }
+  function renderMyTurn(divTasks, show){
+    const el = $('myTurn'), loanDiv = divn === 'credit', nm = (nameOf(me) || '').trim() || '담당자';
+    const today = kstToday(), rank = (t) => { const g = dueGrp(t, today); return g === 'over' ? 0 : g === 'today' ? 1 : 2; };
+    const list = divTasks.filter(myTurnOf).sort((a, b) => rank(a) - rank(b) || a.id - b.id);
+    const what = loanDiv ? '대출' : '업무';
+    $('helloT').innerHTML = list.length
+      ? `${esc(nm)} 님, 오늘 <em>내 차례인 ${what}${loanDiv ? '이' : '가'} ${list.length}건</em> 있어요.`
+      : `${esc(nm)} 님, 지금 내 차례인 ${what}${loanDiv ? '은' : '는'} 없어요.<br><span>아래에서 전체 진행 상황을 볼 수 있어요.</span>`;
+    if (!show || !list.length){ el.innerHTML = ''; el.style.display = 'none'; return; }
+    const MAX = 6, view = list.slice(0, MAX);
+    el.style.display = '';
+    el.innerHTML = `<div class="turn-grid">${view.map(t => {
+      const head = [t.scope, t.directed_by && `요청 ${t.directed_by}`].filter(Boolean).map(esc).join(', ');
+      return `<div class="turn-card${dueGrp(t, today) === 'over' ? ' over' : ''}" data-id="${t.id}" tabindex="0" role="button" aria-label="${esc(t.title)} 열기">
+        <div class="k">${head}</div><div class="t">${esc(t.task_type === 'loan' ? loanLine(t) : t.title)}</div>
+        ${t.task_type === 'loan' ? stepDots(t) : ''}
+        <div class="foot">${dueBadge(t, today)}${turnAct(t)}</div></div>`;
+    }).join('')}</div>${list.length > MAX ? `<p class="turn-more">나머지 ${list.length - MAX}건은 아래 전체 목록에서 볼 수 있어요.</p>` : ''}`;
+  }
+
+  // ---------- 대출취급 단계별 보드 ----------
+  let loanView = (() => { try { return localStorage.getItem('loanView') || 'board'; } catch (e) { return 'board'; } })();
+  function boardHtml(arr){
+    const loans = arr.filter(t => t.task_type === 'loan' && isOpen(t)).sort((x, y) => loanSort === 'new' ? y.id - x.id : x.id - y.id);
+    if (!loans.length) return '';
+    return `<div class="board">${LOAN_STEPS.map((nmS, i) => {
+      const items = loans.filter(t => Math.min(curIdx(t), LOAN_STEPS.length - 1) === i);
+      return `<section class="lane" aria-label="${esc(nmS)} ${items.length}건"><div class="lh">${esc(nmS)}<span>${items.length}</span></div>${items.map(t => {
+        const mine = isMine(t), amt = t.loan_amount != null ? `${Number(t.loan_amount).toLocaleString('ko-KR')}백만원` : '';
+        const k = [t.scope, amt, t.directed_by && `요청 ${t.directed_by}`].filter(Boolean).map(esc).join(', ');
+        return `<div class="bcard${mine ? ' me' : ''}${openId === t.id ? ' sel' : ''}" data-id="${t.id}" tabindex="0" role="button" aria-label="${esc(t.title)} 열기">
+          <div class="t">${esc(t.title)}${mine ? '<span class="meb">내 차례</span>' : ''}</div>${k ? `<div class="k">${k}</div>` : ''}
+          <div class="foot">${dueBadge(t, kstToday())}<div class="avs">${t.work_task_assignees.map(a => avHtml(a.email, '')).join('')}</div></div>${turnAct(t)}</div>`;
+      }).join('') || '<div class="lane-empty">없음</div>'}</section>`;
+    }).join('')}</div>`;
+  }
+
   function render(){
     applyDivUI();
     if (divn === 'home') return typeof renderPerf === 'function' ? renderPerf() : undefined;
@@ -1214,6 +1352,7 @@
     const today = kstToday(), q = $('q').value.trim().toLowerCase(), status = $('status').value, mine = $('mine').checked;
     const effType = 'all';
     const divTasks = tasks.filter(t => taskDiv(t) === divn);
+    renderMyTurn(divTasks, status !== 'closed');
 
     renderLoanDash(divn === 'credit' ? divTasks : null);
     { // 대출취급에는 통합이 없으므로 구분 필터에서 '통합'을 숨긴다
@@ -1242,6 +1381,10 @@
     document.querySelectorAll('#stSeg button').forEach(b => b.classList.toggle('on', b.dataset.st === (status === 'closed' ? 'closed' : 'open')));
     const closedView = status === 'closed';
     $('sortSeg').style.display = divn === 'credit' && !closedView ? '' : 'none';
+    const boardOn = divn === 'credit' && !closedView && loanView === 'board';
+    $('viewSeg').style.display = divn === 'credit' && !closedView ? '' : 'none';
+    document.querySelectorAll('#viewSeg button').forEach(b => { const on = b.dataset.view === (boardOn ? 'board' : 'list'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    { const th = document.querySelector('#shared .thead'); if (th) th.style.display = boardOn ? 'none' : ''; }
     document.querySelectorAll('#sortSeg button').forEach(b => b.classList.toggle('on', b.dataset.sort === loanSort));
     $('tiles').style.display = closedView ? 'none' : '';
     const thSpans = document.querySelectorAll('#shared .thead span'); if (thSpans[4]) thSpans[4].textContent = closedView ? '완료일' : divn === 'credit' ? '' : '기한';
@@ -1274,7 +1417,7 @@
       return items.length ? `<div class="sec-h ${k}">${label}<span class="n">${items.length}</span></div>${items.map(t => rowHtml(t)).join('')}` : '';
     }).join('');
     if (divn === 'credit'){   // 대출취급: 본점이 먼저 쭉, 그 아래 지점이 쭉 (구역 안에서는 협의 → 진행 → 실행 단계별)
-      const STG = [['c', '🤝 협의 · 1단계'], ['p', '🔧 진행 · 2~4단계'], ['x', '🏁 실행 · 5단계']];
+      const STG = [['c', '협의 (1단계)'], ['p', '진행 (2~4단계)'], ['x', '실행 (5단계)']];
       const stgOf = (t) => { const ci = curIdx(t), n = stepsOf(t).length; return ci === 0 ? 'c' : ci < n - 1 ? 'p' : 'x'; };
       const byStage = (arr) => {
         const loansA = arr.filter(t => t.task_type === 'loan' && isOpen(t)), etc = arr.filter(t => !loansA.includes(t));
@@ -1282,6 +1425,7 @@
         return STG.map(([k, label]) => { const items = srt(loansA.filter(t => stgOf(t) === k)); return items.length ? `<div class="sec-h prog">${label}<span class="n">${items.length}</span></div>${items.map(t => rowHtml(t)).join('')}` : ''; }).join('')
           + (etc.length ? groups(etc) : '');
       };
+      if (boardOn){ $('list').innerHTML = boardHtml(shown) || `<div class="blk-empty">${mine || fGrp || q || fScope !== 'all' ? '조건에 맞는 대출 건이 없어요.' : '진행 중인 대출 건이 없어요. ＋ 새 업무로 등록해 보세요.'}</div>`; return; }
       $('list').innerHTML = scopeBlocks(shown, shown, (a) => byStage(a), mine || fGrp || q ? '조건에 맞는 대출 건이 없어요.' : '진행 중인 대출 건이 없어요.');
       return;
     }
@@ -1420,18 +1564,18 @@
     const grid = [0, .5, 1].map(f => { const y = pt + (H - pt - pb) * (1 - f); return `<line x1="${pl}" y1="${y.toFixed(1)}" x2="${W - pr}" y2="${y.toFixed(1)}" stroke="#eee8dc"/><text x="0" y="${(y + 3.5).toFixed(1)}" font-size="9" fill="#8a8478">${Math.round(mx * f)}</text>`; }).join('');
     return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="최근 ${weeks.length}주 접수 추이"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".28"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>${grid}<polygon points="${pl},${H - pb} ${line} ${pl + (weeks.length - 1) * st},${H - pb}" fill="url(#${id})"/><polyline points="${line}" fill="none" stroke="${color}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>${pts.map(q => `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="2.6" fill="#fff" stroke="${color}" stroke-width="1.6"/>`).join('')}${weeks.map((w, i) => i % 2 === (weeks.length - 1) % 2 ? `<text x="${(pl + i * st).toFixed(1)}" y="${H - 6}" font-size="9" fill="#8a8478" text-anchor="middle">${w.label}</text>` : '').join('')}</svg>`;
   }
-  const SM_COL = ['#6e685d', '#3b82c4', '#f2b44d', '#e8856f', '#6fbf88'];
+  const SM_COL = ['#55606e', '#3b82c4', '#f2b44d', '#e8856f', '#6fbf88'];
   function smCredit(list){   // 대출취급: 단계별 현황 + 접수 추이 + 감정평가 현황 + 최근 활동
     const loans = list.filter(t => t.task_type === 'loan' && !isDropped(t)), sumA = (a) => a.reduce((s, t) => s + (Number(t.loan_amount) || 0), 0);
     const open = loans.filter(t => curIdx(t) < stepsOf(t).length), by = LOAN_STEPS.map((_, i) => open.filter(t => curIdx(t) === i));
     const cards = LOAN_STEPS.map((nm, i) => smCard('t' + (i + 1), i + 1, nm, '진행 건수', by[i].length, by[i].length && sumA(by[i]) ? `금액 ${smAmt(sumA(by[i]))}` : '금액 -')).join('');
     const wk = smWeeks(loans.map(t => t.created_at ? kstDay(t.created_at) : '')), mo = kstToday().slice(0, 7);
     const trend = smWidget('접수 추이', '최근 8주 · 신규 대출 건', smChart(wk, '#e8950f', 'smg1') + smNums([['이번 주', wk[wk.length - 1].n + '건'], ['지난 주', wk[wk.length - 2].n + '건'], ['이번 달', loans.filter(t => t.created_at && kstDay(t.created_at).slice(0, 7) === mo).length + '건']]));
-    const grp = open.filter(t => curIdx(t) >= 2), MODES = [['external', '외부감정', '#3b82c4'], ['own', '자체감정', '#f2b44d'], ['reuse', '기존감정서 습용', '#6fbf88'], ['none', '감정 불요', '#6e685d'], ['x', '방식 미정', '#d6d0c3']];
+    const grp = open.filter(t => curIdx(t) >= 2), MODES = [['external', '외부감정', '#3b82c4'], ['own', '자체감정', '#f2b44d'], ['reuse', '기존감정서 습용', '#6fbf88'], ['none', '감정 불요', '#55606e'], ['x', '방식 미정', '#d6d0c3']];
     const mc = (m) => grp.filter(t => (t.appraisal_mode || 'x') === m).length, own = grp.filter(t => t.appraisal_mode === 'own').reduce((s, t) => s + (Number(t.own_appraisal_amount) || 0), 0);
     const ap = smWidget('감정평가 현황', '3단계 이후 진행 건', grp.length ? smBars(MODES.map(([k, l, c]) => ({ l, r: mc(k) + '건', p: mc(k) / grp.length * 100, c })), '') + smNums([['감정 대기', by[2].length ? `${by[2].length}건 · ${smAmt(sumA(by[2]))}` : '0건'], ['자체감정 합계', smAmt(own)]]) : '<div class="smw-empty">감정평가 단계에 있는 건이 없어요.</div>');
     const evs = loans.flatMap(t => stepsOf(t).filter(x => x.done_at).map(x => ({ t, x }))).sort((a, b) => String(b.x.done_at).localeCompare(String(a.x.done_at))).slice(0, 5);
-    const act = smWidget('최근 활동', '단계 완료 기록', smList(evs.map(({ t, x }) => ({ c: SM_COL[x.seq - 1] || '#6e685d', t: `${t.title} · ${x.name} 완료`, m: `${x.done_by ? nameOf(x.done_by) + ' · ' : ''}${fmtTs(x.done_at)}` })), '아직 완료된 단계가 없어요.'));
+    const act = smWidget('최근 활동', '단계 완료 기록', smList(evs.map(({ t, x }) => ({ c: SM_COL[x.seq - 1] || '#55606e', t: `${t.title} · ${x.name} 완료`, m: `${x.done_by ? nameOf(x.done_by) + ' · ' : ''}${fmtTs(x.done_at)}` })), '아직 완료된 단계가 없어요.'));
     return `<div class="smx">${smSection('단계별 진행 현황', cards)}<div class="smx-grid">${trend}${ap}${act}</div></div>`;
   }
   function smDeposit(list){   // 공통업무: 기한 현황 + 구분별 + 담당자별 + 최근 완료
@@ -1744,7 +1888,10 @@
     const orig = document.querySelector(`#divBtns [data-div="${b.dataset.tab}"]`); if (orig) orig.click();
   });
   new MutationObserver(syncTabs).observe($('divBtns'), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'style'] }); syncTabs();
-  $('list').addEventListener('click', async (e) => {
+  $('viewSeg').addEventListener('click', (e) => { const b = e.target.closest('[data-view]'); if (!b) return; loanView = b.dataset.view; try { localStorage.setItem('loanView', loanView); } catch (x) {} render(); });
+  const cardKey = (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.turn-card, .bcard')){ e.preventDefault(); openDetail(+e.target.dataset.id); } };
+  $('list').addEventListener('keydown', cardKey); $('myTurn').addEventListener('keydown', cardKey);
+  const onListClick = async (e) => {
     const go = e.target.closest('[data-go]');
     if (go){
       e.stopPropagation(); go.disabled = true;
@@ -1754,12 +1901,13 @@
     }
     const row = e.target.closest('[data-id]');
     if (row) openDetail(+row.dataset.id);
-  });
+  };
+  $('list').addEventListener('click', onListClick); $('myTurn').addEventListener('click', onListClick);
 
   // ---------- 상세 ----------
   // 넓은 화면(1200px 이상)에서는 상세를 팝업 대신 오른쪽에서 겹쳐 나오는 서랍으로 보여준다(같은 패널·같은 동작, 배치만 CSS로 다름). 그보다 좁으면 기존 팝업
   const dockOn = () => window.matchMedia('(min-width:1200px)').matches;
-  const markSel = () => document.querySelectorAll('#list .trow').forEach(r => r.classList.toggle('sel', openId != null && +r.dataset.id === openId));
+  const markSel = () => document.querySelectorAll('#list .trow, #list .bcard').forEach(r => r.classList.toggle('sel', openId != null && +r.dataset.id === openId));
   function openDetail(id){ openId = id; renderDetail(byId(id)); $('detailOv').style.display = 'block'; const d = dockOn(); document.body.classList.toggle('dock-open', d); document.body.style.overflow = d ? '' : 'hidden'; markSel(); }
   function closeDetail(){ openId = null; $('detailOv').style.display = 'none'; document.body.classList.remove('dock-open'); document.body.style.overflow = ''; markSel(); }
   window.addEventListener('resize', () => { if (openId != null){ const d = dockOn(); document.body.classList.toggle('dock-open', d); document.body.style.overflow = d ? '' : 'hidden'; } });
