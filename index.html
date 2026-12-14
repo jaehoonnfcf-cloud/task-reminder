@@ -821,7 +821,6 @@
     <div id="sbClock"></div>
     <div class="divs" id="divBtns">
       <button data-div="home"><span class="lf">현황판</span><span class="ls">현황</span></button>
-      <button data-div="liq"><span class="lf">유동성관리</span><span class="ls">유동성</span></button>
       <button data-div="plan" id="planBtn" style="display:none"><span class="lf">경영기획</span><span class="ls">기획</span></button>
       <button data-div="deposit"><span class="lf">공통업무</span><span class="ls">공통</span><span class="n" id="nDeposit"></span></button>
       <button data-div="credit"><span class="lf">대출취급</span><span class="ls">대출</span><span class="n" id="nCredit"></span></button>
@@ -875,10 +874,9 @@
     <div id="dep"></div>
     <div id="fire"></div>
     <div id="event"></div>
-    <div id="liq"></div>
     <div id="links"></div>
     <div id="debt"><div class="seg" id="dbTabs"><button data-t="debt">📞 <span class="svlf">연체채권관리</span><span class="svls">연체채권</span></button><button data-t="survey">🏭 <span class="svlf">정책자금실태조사</span><span class="svls">실태조사</span></button></div><div id="debtMain"></div><div id="survey"></div></div>
-    <div id="plan" style="display:none"><div class="seg" id="plTabs"><button data-t="fund" id="plTabFund">💰 <span class="svlf">자금운영관리</span><span class="svls">자금운영</span></button><button data-t="budget" id="plTabBudget">📑 <span class="svlf">예산편성</span><span class="svls">예산편성</span></button></div><div id="plNone" class="muted" style="display:none;padding:24px">경영기획 화면을 볼 권한이 없어요.</div><div id="fund"></div><div id="budget"></div></div>
+    <div id="plan" style="display:none"><div class="seg" id="plTabs"><button data-t="fund" id="plTabFund">💰 <span class="svlf">자금운영관리</span><span class="svls">자금운영</span></button><button data-t="budget" id="plTabBudget">📑 <span class="svlf">예산편성</span><span class="svls">예산편성</span></button><button data-t="liq" id="plTabLiq">💧 <span class="svlf">유동성관리</span><span class="svls">유동성</span></button></div><div id="plNone" class="muted" style="display:none;padding:24px">경영기획 화면을 볼 권한이 없어요.</div><div id="fund"></div><div id="budget"></div><div id="liq"></div></div>
     <div id="personal" style="display:none">
       <div id="pcal"></div>
       <div id="ptiles"></div>
@@ -1124,7 +1122,7 @@
   }
   tickClock(); setInterval(tickClock, 15000); setInterval(() => { if (me && !document.hidden) syncClock(); }, 600000);
   const SCREENS = ['home', 'liq', 'plan', 'deposit', 'credit', 'appraisal', 'debt', 'personal', 'event', 'links'];
-  const hashDiv = () => { const d = location.hash.replace('#', ''); return SCREENS.includes(d) && true ? d : null; };
+  const hashDiv = () => { const d = location.hash.replace('#', ''); if (d === 'liq'){ plTab = 'liq'; return 'plan'; } return SCREENS.includes(d) && true ? d : null; };   // 유동성관리는 경영기획 안의 탭 (예전 #liq 주소도 그리로)
   let started = false;   // 로그인 이벤트(토큰 갱신·탭 복귀 등)로 start() 가 다시 불려도 보던 화면을 바꾸지 않도록
   async function start(session){
     const { data: ok } = await sb.rpc('is_member');
@@ -1286,12 +1284,13 @@
 
   // ---------- 목록 렌더 ----------
   function applyDivUI(){
+    if (divn === 'liq'){ divn = 'plan'; plTab = 'liq'; }   // 유동성관리는 경영기획 안의 탭
     if (divn === 'plan' && typeof planCanView === 'function' && meRow && !planCanView()) divn = 'home';   // 경영기획 권한이 없으면 현황판으로
     const personal = divn === 'personal', appr = divn === 'appraisal', debt = divn === 'debt', home = divn === 'home', ev = divn === 'event', liq = divn === 'liq', lnk = divn === 'links', plan = divn === 'plan';
     $('app').dataset.div = divn;
     const nm = (nameOf(me) || '').trim() || '담당자';
-    $('helloT').innerHTML = plan ? '경영기획이에요<br><span>자금운영과 예산편성을 한곳에서</span>' : lnk ? '업무 바로가기예요<br><span>누르면 새 탭으로 열려요</span>' : liq ? '유동성 상황판이에요<br><span>분기말 비율을 미리 보고 만기를 나눠요</span>' : ev ? '이벤트 일정이에요<br><span>검진·연차·반차를 겹치지 않게 골라요</span>' : home ? `안녕하세요, ${esc(nm)} 님<br><span>오늘의 조합 현황이에요</span>` : debt ? '사후관리 현황이에요<br><span>오늘 챙길 조치부터 확인해요</span>' : appr ? '새 의뢰 전에,<br><span>기존 기록부터 찾아볼까요?</span>' : personal ? '나만 보는 업무예요<br><span>오늘 할 일부터 확인해요</span>' : `안녕하세요, ${esc(nm)} 님<br><span>오늘 챙겨야 할 업무예요</span>`;
-    $('home').style.display = home ? 'flex' : 'none'; $('shared').style.display = personal || appr || debt || home || ev || liq || lnk || plan ? 'none' : 'flex'; $('plan').style.display = plan ? 'flex' : 'none'; $('planBtn').style.display = typeof planCanView === 'function' && planCanView() ? '' : 'none'; $('links').style.display = lnk ? 'flex' : 'none'; $('event').style.display = ev ? 'flex' : 'none'; $('liq').style.display = liq ? 'flex' : 'none'; $('debt').style.display = debt ? 'flex' : 'none'; $('debtBtn').style.display = ''; $('personal').style.display = personal ? 'flex' : 'none'; $('appraisal').style.display = appr ? 'flex' : 'none'; $('rti').style.display = appr && typeof apTab !== 'undefined' && apTab === 'rti' ? 'flex' : 'none'; $('dep').style.display = appr && typeof apTab !== 'undefined' && apTab === 'dep' ? 'flex' : 'none'; $('fire').style.display = appr && typeof apTab !== 'undefined' && apTab === 'fire' ? 'flex' : 'none';
+    $('helloT').innerHTML = plan ? (plTab === 'liq' ? '유동성 상황판이에요<br><span>분기말 비율을 미리 보고 만기를 나눠요</span>' : '경영기획이에요<br><span>자금운영·예산편성·유동성을 한곳에서</span>') : lnk ? '업무 바로가기예요<br><span>누르면 새 탭으로 열려요</span>' : liq ? '유동성 상황판이에요<br><span>분기말 비율을 미리 보고 만기를 나눠요</span>' : ev ? '이벤트 일정이에요<br><span>검진·연차·반차를 겹치지 않게 골라요</span>' : home ? `안녕하세요, ${esc(nm)} 님<br><span>오늘의 조합 현황이에요</span>` : debt ? '사후관리 현황이에요<br><span>오늘 챙길 조치부터 확인해요</span>' : appr ? '새 의뢰 전에,<br><span>기존 기록부터 찾아볼까요?</span>' : personal ? '나만 보는 업무예요<br><span>오늘 할 일부터 확인해요</span>' : `안녕하세요, ${esc(nm)} 님<br><span>오늘 챙겨야 할 업무예요</span>`;
+    $('home').style.display = home ? 'flex' : 'none'; $('shared').style.display = personal || appr || debt || home || ev || liq || lnk || plan ? 'none' : 'flex'; $('plan').style.display = plan ? 'flex' : 'none'; $('planBtn').style.display = typeof planCanView === 'function' && planCanView() ? '' : 'none'; $('links').style.display = lnk ? 'flex' : 'none'; $('event').style.display = ev ? 'flex' : 'none'; $('debt').style.display = debt ? 'flex' : 'none'; $('debtBtn').style.display = ''; $('personal').style.display = personal ? 'flex' : 'none'; $('appraisal').style.display = appr ? 'flex' : 'none'; $('rti').style.display = appr && typeof apTab !== 'undefined' && apTab === 'rti' ? 'flex' : 'none'; $('dep').style.display = appr && typeof apTab !== 'undefined' && apTab === 'dep' ? 'flex' : 'none'; $('fire').style.display = appr && typeof apTab !== 'undefined' && apTab === 'fire' ? 'flex' : 'none';
     document.querySelectorAll('#divBtns button').forEach(b => b.classList.toggle('on', b.dataset.div === divn));
     const pToday = kstToday(), pDue = ptasks.filter(t => !t.done_at && t.due_date && t.due_date <= pToday).length;
     $('nPersonal').textContent = pDue || ''; $('nPersonal').style.display = pDue ? '' : 'none';
@@ -1861,7 +1860,6 @@
     if (divn === 'debt') loadDebt();
     if (divn === 'plan' && typeof loadPlan === 'function') loadPlan();
     if (divn === 'event' && typeof loadEvent === 'function') loadEvent();
-    if (divn === 'liq' && typeof loadLiq === 'function') loadLiq();
     if (divn === 'links' && typeof loadLinks === 'function') loadLinks();
   };
   // 모바일 햄버거 메뉴: 가려진 업무구분 버튼(#divBtns)을 서랍에 크게 다시 보여주고, 누르면 원래 버튼을 눌러 같은 동작을 한다
@@ -2557,17 +2555,17 @@
 <script src="debtreport.js?v=26"></script>
 <script src="survey.js?v=12"></script>
 <script src="fund.js?v=5"></script>
-<script src="budget.js?v=17"></script><script src="budget_pnl.js?v=7"></script><script src="plan.js?v=1"></script>
+<script src="budget.js?v=17"></script><script src="budget_pnl.js?v=7"></script><script src="plan.js?v=2"></script>
 <script src="rti.js?v=7"></script>
 <script src="deposit.js?v=5"></script>
 <script src="event.js?v=4"></script>
-<script src="perf.js?v=34"></script>
+<script src="perf.js?v=35"></script>
 <script src="delinq.js?v=2"></script>
 <script src="orig.js?v=2"></script>
 <script src="loanreport.js?v=14"></script>
 <script src="loancheck.js?v=9"></script>
 <script src="cover.js?v=2"></script>
-<script src="liquidity.js?v=6"></script>
+<script src="liquidity.js?v=7"></script>
 <script src="links.js?v=2"></script>
 <script src="pageview.js?v=1"></script>
 </body>

@@ -343,7 +343,7 @@ function renderPerf(){
       else if (a === 'dq' && typeof dqOpen === 'function') dqOpen(b.dataset.d);
       else if (a === 'dqsel'){ perfSel = b.dataset.d; renderPerf(); }
       else if (a === 'liq') pfOpenLq();
-      else if (a === 'goliq'){ const nb = document.querySelector('#divBtns [data-div="liq"]'); if (nb) nb.click(); }
+      else if (a === 'goliq'){ plTab = 'liq'; try { localStorage.setItem('plTab', 'liq'); } catch (x) {} const nb = document.querySelector('#divBtns [data-div="plan"]'); if (nb) nb.click(); }   // 유동성관리는 경영기획 안의 탭
     });
   }
   const adm = canPerf(), c = pfCalc();

@@ -71,7 +71,7 @@ async function loadLiq(){
   lmSavedP = (!s.error && s.data && s.data.params) ? { ...LM_DEF, ...s.data.params } : { ...LM_DEF };
   if (!lmP) lmP = { ...lmSavedP };
   lmLoaded = true;
-  if (typeof divn !== 'undefined' && divn === 'liq') renderLiq();
+  if (typeof divn !== 'undefined' && divn === 'plan' && typeof plTab !== 'undefined' && plTab === 'liq') renderLiq();   // 경영기획 안의 유동성관리 탭
 }
 const scheduleLiq = () => { clearTimeout(lmTimer); lmTimer = setTimeout(() => { if (me) loadLiq(); }, 400); };
 
