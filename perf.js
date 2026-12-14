@@ -95,7 +95,7 @@ function pfPrevBizDay(from = kstToday()){
   @media (max-width:760px){ .pft-h{ display:grid; grid-template-columns:auto 1fr; align-items:center; gap:6px 8px; } .pft-s{ margin-left:0; grid-column:1 / -1; justify-self:start; } .pft-d{ flex-direction:column; gap:2px; } .pft-d > span{ white-space:nowrap; } .pft{ padding:14px 14px 10px; } .pft-v{ font-size:27px; } .pft-s{ font-size:11px; padding:2px 7px; } .pfd-main{ padding:14px 12px 12px; } }
   .pfbar{ height:10px; background:#fff; border-radius:99px; margin-top:10px; overflow:hidden; } .pfbar i{ display:block; height:100%; border-radius:99px; }
   .pfrow{ display:flex; justify-content:space-between; gap:8px; font-size:12.5px; color:#5a6172; margin-top:6px; font-weight:600; } .pfrow b{ color:var(--ink); }
-  .pfrow .gd{ color:var(--green); font-weight:800; } .pfrow .bd{ color:#e5484d; font-weight:800; } .pfrow .tg{ color:var(--accent); font-weight:800; } .pfrow .fl{ color:var(--muted); font-weight:700; }
+  .pfrow .gd{ color:var(--green); font-weight:800; } .pfrow .bd{ color:#ce1d23; font-weight:800; } .pfrow .tg{ color:var(--accent); font-weight:800; } .pfrow .fl{ color:var(--muted); font-weight:700; }
   .pftrend3{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin-top:14px; } @media (max-width:1100px){ .pftrend3{ grid-template-columns:repeat(2,minmax(0,1fr)); } } .pftrend1{ display:none; margin-top:14px; }
   .pfbrs{ margin-top:12px; padding-top:10px; border-top:1px dashed rgba(60,70,110,.22); display:flex; flex-direction:column; gap:10px; }
   .pfbt{ display:flex; justify-content:space-between; align-items:baseline; gap:8px; font-size:13px; } .pfbt b{ font-weight:800; } .pfbt em{ font-style:normal; color:var(--muted); font-weight:600; font-size:12px; } .pfbp{ font-weight:800; font-size:13.5px; white-space:nowrap; }
@@ -108,7 +108,7 @@ function pfPrevBizDay(from = kstToday()){
   table.pft th{ background:#f3f5fa; padding:8px 10px; font-size:12px; color:#5a6172; font-weight:800; text-align:center; border-bottom:1px solid #e8ebf3; }
   table.pft th.g1{ background:#e9efff; color:#2f55c8; } table.pft th.g2{ background:#efeaff; color:#8a5200; } table.pft th.g3{ background:#fff1e0; color:#a54800; }
   table.pft td{ padding:9px 10px; text-align:right; border-bottom:1px solid #eef0f5; } table.pft td.l{ text-align:center; font-weight:800; background:#fafbfd; }
-  table.pft tr.sum td{ background:#fff6d6; font-weight:800; } table.pft td.d{ color:#e5484d; font-weight:700; } table.pft td.g{ color:var(--green); font-weight:700; }
+  table.pft tr.sum td{ background:#fff6d6; font-weight:800; } table.pft td.d{ color:#ce1d23; font-weight:700; } table.pft td.g{ color:var(--green); font-weight:700; }
   .pfnote{ margin-top:10px; color:var(--muted); font-size:12.5px; line-height:1.5; }
   .pfempty{ text-align:center; padding:26px 10px 10px; color:var(--muted); font-size:14px; line-height:1.6; }
   .pfform{ display:grid; grid-template-columns:1fr 1fr; gap:4px 14px; } .pfform input{ text-align:right; font-weight:700; } .pfform input[type=date]{ text-align:left; }
@@ -492,7 +492,7 @@ function pfOpenLq(date){
   $('pqDate').value = d;
   const upd = () => {
     const a = pfNum($('pqAsset').value), b = pfNum($('pqDebt').value), v = $('pqDate').value, row = perfLiq.find(r => r.base_date === v);
-    $('pqRatio').innerHTML = a !== null && b ? `비율 <span style="color:${a / b * 100 >= LQ_MIN ? '#12a150' : '#e5484d'}">${pfP(a / b * 100)}%</span> <span class="muted" style="font-weight:500">(기준 ${LQ_MIN}% 이상)</span>` : '';
+    $('pqRatio').innerHTML = a !== null && b ? `비율 <span style="color:${a / b * 100 >= LQ_MIN ? '#0d783b' : '#ce1d23'}">${pfP(a / b * 100)}%</span> <span class="muted" style="font-weight:500">(기준 ${LQ_MIN}% 이상)</span>` : '';
     $('pqInfo').textContent = row ? `✏️ ${v}(${pfDow(v)}) 값이 이미 있어요. 고쳐서 저장하면 덮어써요.` : (v ? `${v}(${pfDow(v)})${pfIsHoliday(v) ? ' · 휴일' : ''}` : '');
     $('pqDel').style.display = row ? '' : 'none';
   };

@@ -3,7 +3,7 @@
 // 저장: link_cats(분류) · links(링크). 전역(sb, $, esc, me, isAdmin, divn, toast)을 함께 쓴다.
 
 let lkCats = [], lkRows = [], lkQ = '', lkEdit = null;   // lkEdit: 수정 중인 링크 {id?, cat_id, ...}
-const LK_COLORS = ['#5b4bff', '#12a150', '#e5484d', '#c77700', '#0c66e4', '#8e4ec6', '#0d9488', '#db2777'];
+const LK_COLORS = ['#5b4bff', '#0d783b', '#ce1d23', '#975a00', '#0c66e4', '#8e4ec6', '#0d9488', '#db2777'];
 const lkColor = (s) => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.codePointAt(0)) >>> 0; return LK_COLORS[h % LK_COLORS.length]; };
 const lkHost = (u) => { try { return new URL(u).host.replace(/^www\./, ''); } catch (e) { return u; } };
 const lkInitial = (t) => { const m = String(t).trim().match(/[0-9A-Za-z가-힣]/); return m ? m[0].toUpperCase() : '•'; };

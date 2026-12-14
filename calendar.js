@@ -3,8 +3,8 @@
 //  · 개인일정(#pcal, personal_events): 개인업무 화면 맨 위. 본인만 보고 본인만 등록/수정/삭제 (조합 공휴일은 같이 보임).
 // index.html 의 전역(sb, $, esc, me, isAdmin, kstToday, toast)을 함께 쓴다.
 
-const CAL_KINDS = { '조합행사': '#7c3aed', '휴가': '#e08a00', '출장': '#0f9d8a', '외부행사': '#3b6cf5', '공휴일': '#e5484d', '기타': '#8a90a0' };
-const PCAL_KINDS = { '개인': '#7c3aed', '약속': '#3b6cf5', '휴가': '#e08a00', '출장': '#0f9d8a', '기타': '#8a90a0' };
+const CAL_KINDS = { '조합행사': '#7c3aed', '휴가': '#e08a00', '출장': '#0f9d8a', '외부행사': '#3b6cf5', '공휴일': '#ce1d23', '기타': '#626879' };
+const PCAL_KINDS = { '개인': '#7c3aed', '약속': '#3b6cf5', '휴가': '#e08a00', '출장': '#0f9d8a', '기타': '#626879' };
 const CAL_DOW = ['일', '월', '화', '수', '목', '금', '토'];
 
 (function(){
@@ -20,7 +20,7 @@ const CAL_DOW = ['일', '월', '화', '수', '목', '금', '토'];
   .calc.today{ background:var(--accent-soft); }
   .cd{ font-size:12.5px; font-weight:800; color:#3b4252; margin-bottom:6px; white-space:nowrap; }
   .cd small{ font-weight:600; color:var(--muted); margin-left:3px; font-size:11.5px; }
-  .calc.dow0 .cd, .calc.hol .cd{ color:#e5484d; } .calc.dow6 .cd{ color:#3b6cf5; }
+  .calc.dow0 .cd, .calc.hol .cd{ color:#ce1d23; } .calc.dow6 .cd{ color:#3b6cf5; }
   .calc.today .cd span.t{ background:var(--accent); color:#fff; padding:1px 7px; border-radius:99px; }
   .cev{ display:flex; gap:5px; align-items:flex-start; font-size:12px; line-height:1.35; padding:3px 0; font-weight:600; word-break:keep-all; overflow-wrap:anywhere; }
   .cev i{ flex:none; width:7px; height:7px; border-radius:50%; margin-top:5px; }
