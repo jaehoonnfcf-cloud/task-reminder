@@ -652,6 +652,51 @@
     #wrap{ padding-bottom:calc(96px + env(safe-area-inset-bottom)); }
     html,body{ background:var(--shell); }
   }
+  /* =====================================================================
+     인터랙션 다듬기 — 눌림 피드백, 모달·토스트 등장, 시트 곡선, 터치 호버, 모션 줄이기
+     ===================================================================== */
+  :root{ --ease-out:cubic-bezier(0.23,1,0.32,1); --ease-drawer:cubic-bezier(0.32,0.72,0,1); }
+
+  /* 눌림: 누르는 순간 살짝 줄어들어 "눌렸다"는 걸 바로 알려 준다 */
+  .btn, .go, .x, .seg button, #tabBar button, .q-mg{ transition:transform 160ms var(--ease-out), background-color 150ms ease, box-shadow 150ms ease, color 150ms ease; }
+  .btn:active:not(:disabled), .go:active:not(:disabled), .x:active, .seg button:active, #tabBar button:active, .q-mg:active{ transform:scale(0.97); }
+  /* 카드형 행·타일은 크기가 커서 더 작게 (안쪽 버튼을 누를 땐 행은 그대로) */
+  .trow, .tile{ transition:transform 160ms var(--ease-out), box-shadow 150ms ease; }
+
+  /* 호버로 들어 올리는 효과는 마우스에서만 (터치에선 탭 후 떠 있는 채로 남는 문제) */
+  .tile:hover, .trow:hover{ transform:none; }
+  @media (hover:hover) and (pointer:fine){
+    .tile:hover, .trow:hover{ transform:translateY(-1px); }
+  }
+  .trow:active:not(:has(button:active, a:active, input:active)), .tile:active{ transform:scale(0.99); }
+
+  /* 모달: 바탕은 흐려지며, 패널은 살짝 아래에서 떠오르듯 (가끔 쓰는 동작이라 짧게) */
+  .ov{ transition:opacity 200ms var(--ease-out); }
+  .ov > .panel{ transition:transform 240ms var(--ease-out), opacity 200ms var(--ease-out); }
+  @starting-style{
+    .ov{ opacity:0; }
+    .ov > .panel{ opacity:0; transform:translateY(8px) scale(0.98); }
+  }
+  /* 넓은 화면 오른쪽에 붙는 상세 패널은 업무를 고를 때마다 열리므로 움직임 없이 */
+  body.dock-open #detailOv, body.dock-open #detailOv > .panel{ transition:none; }
+
+  /* 토스트: 아래에서 올라오고, 사라질 땐 더 빠르게 */
+  .toast{ transition:transform 400ms ease, opacity 400ms ease; }
+  @starting-style{ .toast{ opacity:0; transform:translate(-50%, 16px); } }
+  .toast.out{ opacity:0; transform:translate(-50%, 8px); transition-duration:200ms; pointer-events:none; }
+
+  /* 모바일 메뉴 시트: iOS 서랍 곡선 */
+  #navSheet{ transition:transform 300ms var(--ease-drawer); }
+
+  /* 모션 줄이기 설정: 위치·크기 움직임은 빼고, 이해를 돕는 페이드만 남긴다 */
+  @media (prefers-reduced-motion: reduce){
+    .btn:active, .go:active, .x:active, .seg button:active, #tabBar button:active, .q-mg:active, .trow:active, .tile:active,
+    .tile:hover, .trow:hover{ transform:none !important; }
+    .ov > .panel{ transition:opacity 200ms ease; }
+    @starting-style{ .ov > .panel{ transform:none; } .toast{ transform:translateX(-50%); } }
+    .toast, .toast.out{ transform:translateX(-50%); transition:opacity 200ms ease; }
+    #navSheet{ transition:none; }
+  }
 </style>
 </head>
 <body>
@@ -1531,8 +1576,13 @@
     r.textContent = ''; setTimeout(() => { r.textContent = String(msg); }, 50);
   }
   function toast(msg){
-    let t = $('toast'); if (!t){ t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; t.onclick = () => t.remove(); document.body.appendChild(t); }
-    t.textContent = msg; announce(msg); clearTimeout(toastTimer); toastTimer = setTimeout(() => { const x = $('toast'); if (x) x.remove(); }, 5000);
+    let t = $('toast'); if (!t){ t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; t.onclick = () => hideToast(t); document.body.appendChild(t); }
+    t.classList.remove('out'); clearTimeout(t._rm);
+    t.textContent = msg; announce(msg); clearTimeout(toastTimer); toastTimer = setTimeout(() => { const x = $('toast'); if (x) hideToast(x); }, 5000);
+  }
+  function hideToast(t){   // 바로 지우지 않고 짧게 사라지는 효과 후 제거
+    t.classList.add('out'); clearTimeout(t._rm);
+    t._rm = setTimeout(() => { if (t.classList.contains('out')) t.remove(); }, 200);
   }
   function scheduleReload(){ clearTimeout(rtTimer); rtTimer = setTimeout(() => { if (me) loadTasks(); }, 400); }   // 여러 변경이 연달아 와도 한 번만
   let memberTimer = null;
