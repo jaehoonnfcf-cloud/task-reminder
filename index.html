@@ -876,7 +876,7 @@
     <div id="event"></div>
     <div id="links"></div>
     <div id="debt"><div class="seg" id="dbTabs"><button data-t="debt">📞 <span class="svlf">연체채권관리</span><span class="svls">연체채권</span></button><button data-t="survey">🏭 <span class="svlf">정책자금실태조사</span><span class="svls">실태조사</span></button></div><div id="debtMain"></div><div id="survey"></div></div>
-    <div id="plan" style="display:none"><div class="seg" id="plTabs"><button data-t="fund" id="plTabFund">💰 <span class="svlf">자금운영관리</span><span class="svls">자금운영</span></button><button data-t="budget" id="plTabBudget">📑 <span class="svlf">예산편성</span><span class="svls">예산편성</span></button><button data-t="liq" id="plTabLiq">💧 <span class="svlf">유동성관리</span><span class="svls">유동성</span></button></div><div id="plNone" class="muted" style="display:none;padding:24px">경영기획 화면을 볼 권한이 없어요.</div><div id="fund"></div><div id="budget"></div><div id="liq"></div></div>
+    <div id="plan" style="display:none"><div class="seg" id="plTabs"><button data-t="liq" id="plTabLiq">💧 <span class="svlf">유동성관리</span><span class="svls">유동성</span></button><button data-t="fund" id="plTabFund">💰 <span class="svlf">자금운영관리</span><span class="svls">자금운영</span></button><button data-t="budget" id="plTabBudget">📑 <span class="svlf">예산편성</span><span class="svls">예산편성</span></button></div><div id="plNone" class="muted" style="display:none;padding:24px">경영기획 화면을 볼 권한이 없어요.</div><div id="fund"></div><div id="budget"></div><div id="liq"></div></div>
     <div id="personal" style="display:none">
       <div id="pcal"></div>
       <div id="ptiles"></div>
@@ -1289,7 +1289,7 @@
     const personal = divn === 'personal', appr = divn === 'appraisal', debt = divn === 'debt', home = divn === 'home', ev = divn === 'event', liq = divn === 'liq', lnk = divn === 'links', plan = divn === 'plan';
     $('app').dataset.div = divn;
     const nm = (nameOf(me) || '').trim() || '담당자';
-    $('helloT').innerHTML = plan ? (plTab === 'liq' ? '유동성 상황판이에요<br><span>분기말 비율을 미리 보고 만기를 나눠요</span>' : '경영기획이에요<br><span>자금운영·예산편성·유동성을 한곳에서</span>') : lnk ? '업무 바로가기예요<br><span>누르면 새 탭으로 열려요</span>' : liq ? '유동성 상황판이에요<br><span>분기말 비율을 미리 보고 만기를 나눠요</span>' : ev ? '이벤트 일정이에요<br><span>검진·연차·반차를 겹치지 않게 골라요</span>' : home ? `안녕하세요, ${esc(nm)} 님<br><span>오늘의 조합 현황이에요</span>` : debt ? '사후관리 현황이에요<br><span>오늘 챙길 조치부터 확인해요</span>' : appr ? '새 의뢰 전에,<br><span>기존 기록부터 찾아볼까요?</span>' : personal ? '나만 보는 업무예요<br><span>오늘 할 일부터 확인해요</span>' : `안녕하세요, ${esc(nm)} 님<br><span>오늘 챙겨야 할 업무예요</span>`;
+    $('helloT').innerHTML = plan ? (plTab === 'liq' ? '유동성 상황판이에요<br><span>분기말 비율을 미리 보고 만기를 나눠요</span>' : '경영기획이에요<br><span>유동성·자금운영·예산편성을 한곳에서</span>') : lnk ? '업무 바로가기예요<br><span>누르면 새 탭으로 열려요</span>' : liq ? '유동성 상황판이에요<br><span>분기말 비율을 미리 보고 만기를 나눠요</span>' : ev ? '이벤트 일정이에요<br><span>검진·연차·반차를 겹치지 않게 골라요</span>' : home ? `안녕하세요, ${esc(nm)} 님<br><span>오늘의 조합 현황이에요</span>` : debt ? '사후관리 현황이에요<br><span>오늘 챙길 조치부터 확인해요</span>' : appr ? '새 의뢰 전에,<br><span>기존 기록부터 찾아볼까요?</span>' : personal ? '나만 보는 업무예요<br><span>오늘 할 일부터 확인해요</span>' : `안녕하세요, ${esc(nm)} 님<br><span>오늘 챙겨야 할 업무예요</span>`;
     $('home').style.display = home ? 'flex' : 'none'; $('shared').style.display = personal || appr || debt || home || ev || liq || lnk || plan ? 'none' : 'flex'; $('plan').style.display = plan ? 'flex' : 'none'; $('planBtn').style.display = typeof planCanView === 'function' && planCanView() ? '' : 'none'; $('links').style.display = lnk ? 'flex' : 'none'; $('event').style.display = ev ? 'flex' : 'none'; $('debt').style.display = debt ? 'flex' : 'none'; $('debtBtn').style.display = ''; $('personal').style.display = personal ? 'flex' : 'none'; $('appraisal').style.display = appr ? 'flex' : 'none'; $('rti').style.display = appr && typeof apTab !== 'undefined' && apTab === 'rti' ? 'flex' : 'none'; $('dep').style.display = appr && typeof apTab !== 'undefined' && apTab === 'dep' ? 'flex' : 'none'; $('fire').style.display = appr && typeof apTab !== 'undefined' && apTab === 'fire' ? 'flex' : 'none';
     document.querySelectorAll('#divBtns button').forEach(b => b.classList.toggle('on', b.dataset.div === divn));
     const pToday = kstToday(), pDue = ptasks.filter(t => !t.done_at && t.due_date && t.due_date <= pToday).length;
@@ -2555,7 +2555,7 @@
 <script src="debtreport.js?v=26"></script>
 <script src="survey.js?v=12"></script>
 <script src="fund.js?v=5"></script>
-<script src="budget.js?v=17"></script><script src="budget_pnl.js?v=7"></script><script src="plan.js?v=2"></script>
+<script src="budget.js?v=17"></script><script src="budget_pnl.js?v=7"></script><script src="plan.js?v=3"></script>
 <script src="rti.js?v=7"></script>
 <script src="deposit.js?v=5"></script>
 <script src="event.js?v=4"></script>
