@@ -14,9 +14,6 @@
 <script>try { if (navigator.standalone === true) document.documentElement.classList.add('ios-sa'); } catch (e) {}</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.css" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;600;700;800&family=Gowun+Dodum&display=swap" />
 <style>
   :root{
     --ink:#172b4d; --muted:#626f86; --line:#e4e6ea; --accent:#0c66e4; --accent-soft:#e9f2ff;
@@ -664,12 +661,12 @@
     --accent:#2563c9; --accent-soft:#e7effc; --amber:#2563c9; --amber-ink:#fff; --sun:#ffe9a8; --sun-ink:#7a4b00;
     --chipbg:#eef3f9; --field:#f5f8fc;
     --sh:0 1px 2px rgba(28,37,51,.05),0 2px 8px rgba(28,37,51,.04); --sh-hover:0 2px 4px rgba(28,37,51,.06),0 8px 20px rgba(28,37,51,.08);
-    --font-ui:'Gothic A1','Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Segoe UI',sans-serif;
-    --font-display:'Gowun Dodum','Gothic A1',sans-serif; }
+    --font-ui:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Segoe UI',sans-serif;
+    --font-display:var(--font-ui); }
   html,body{ background:var(--bg); }
-  body{ font-family:var(--font-ui); letter-spacing:0; }
+  body{ font-family:var(--font-ui); letter-spacing:-0.01em; word-break:keep-all; overflow-wrap:break-word; }
   .spark{ width:1.15em; height:1.15em; flex-shrink:0; vertical-align:-.18em; margin-right:.3em; }
-  .bar .logo,.login-card h1{ font-family:var(--font-display); font-weight:400; display:inline-flex; align-items:center; }
+  .bar .logo,.login-card h1{ font-family:var(--font-display); font-weight:800; letter-spacing:-.02em; display:inline-flex; align-items:center; }
 
   /* 버튼·선택 */
   .btn.primary,#newBtn{ background:var(--accent); color:#fff; border:0; border-radius:99px; font-weight:700; }
@@ -687,8 +684,8 @@
   .trow.sel{ box-shadow:0 0 0 2px var(--accent), var(--sh); }
 
   /* 인사말: 화면에서 가장 먼저 읽히는 한 줄 */
-  #hello{ font-family:var(--font-display); font-weight:400; font-size:30px; line-height:1.35; letter-spacing:-.01em; }
-  #hello span{ display:inline-block; margin-top:4px; font-family:var(--font-ui); font-size:16px; font-weight:500; letter-spacing:0; color:var(--muted); }
+  #hello{ font-family:var(--font-display); font-weight:700; font-size:28px; line-height:1.35; letter-spacing:-.02em; }
+  #hello span{ display:inline-block; margin-top:4px; font-family:var(--font-ui); font-size:16px; font-weight:500; letter-spacing:-0.01em; color:var(--muted); }
   #hello em{ font-style:normal; background:linear-gradient(transparent 60%, var(--sun) 60%); }
   @media (max-width:760px){ #hello{ font-size:23px; } #hello span{ font-size:14px; } }
 
