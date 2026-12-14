@@ -59,7 +59,7 @@ async function loadDq(){
   .dqform .amt{ text-align:right; font-weight:700; }
   .dqchk{ display:flex; align-items:center; gap:8px; margin-top:10px; font-size:13px; font-weight:700; color:#44546f; } .dqchk input{ -webkit-appearance:checkbox; appearance:auto; width:18px; height:18px; min-height:0; padding:0; margin:0; flex:none; accent-color:var(--accent); }
   /* 현황판 연체율 탭 아래 기록 목록 */
-  .pfdq{ margin-top:14px; background:#faf8f3; border-radius:18px; padding:14px 16px; }
+  .pfdq{ margin-top:14px; background:#f7f9fc; border-radius:18px; padding:14px 16px; }
   .pfdq-h{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; } .pfdq-h b{ font-size:15px; } .pfdq-h .sp{ flex:1; }
   .pfdq-d{ border-top:1px solid #eef0f5; padding:10px 0 8px; } .pfdq-d:first-of-type{ border-top:0; }
   .pfdq-d.sel{ background:#fff1dc; margin:0 -16px; padding:10px 16px 8px; }
