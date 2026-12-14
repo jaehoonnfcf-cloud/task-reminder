@@ -736,6 +736,25 @@
     .lane{ scroll-snap-align:start; }
   }
 
+  /* 대출취급 목록: 시안 A처럼 한 장의 표 (넓은 화면) — 카드 대신 줄 구분선, 테두리 버튼 */
+  @media (min-width:761px){
+    .list-panel.ltable .thead{ display:grid; background:#fff; border:1px solid var(--line); border-bottom:0; border-radius:14px 14px 0 0; padding:10px 18px; margin-top:4px; font-size:13px; font-weight:600; }
+    .list-panel.ltable #list{ background:#fff; border:1px solid var(--line); border-radius:0 0 14px 14px; overflow:hidden; }
+    .ltable .scope-h{ margin:0; border-radius:0; padding:10px 18px; font-size:15px; border-top:1px solid var(--line); }
+    .ltable .scope-h .n{ font-size:12px; }
+    .ltable .scope-blk{ padding-left:0; border-left:0; margin:0; }
+    .ltable .sec-h{ padding:8px 18px; font-size:13px; font-weight:700; color:var(--muted); background:#f7f9fc !important; border-top:1px solid var(--line); }
+    .ltable .trow{ margin:0; border-radius:0; box-shadow:none; border:0; border-top:1px solid var(--line); padding:12px 18px; min-height:0; background:#fff; }
+    .ltable .trow:hover{ background:#f7faff; box-shadow:none; transform:none; }
+    .ltable .trow.sel{ background:var(--accent-soft); box-shadow:inset 3px 0 0 var(--accent); }
+    .ltable .trow .tp.loan{ display:none; }
+    .ltable .trow .tt{ font-size:15px; font-weight:600; }
+    .ltable .trow .av{ width:30px; height:30px; font-size:12px; margin-left:-6px; } .ltable .trow .avs{ padding-left:6px; }
+    .ltable .go{ background:#fff; color:var(--ink); border:1px solid var(--line); border-radius:8px; font-weight:600; min-height:34px; }
+    .ltable .go:hover{ border-color:var(--accent); color:var(--accent); background:#fff; }
+    .ltable .blk-empty{ padding:28px 18px; }
+  }
+
   /* =====================================================================
      인터랙션 다듬기 — 눌림 피드백, 모달·토스트 등장, 시트 곡선, 터치 호버, 모션 줄이기
      ===================================================================== */
@@ -1326,7 +1345,7 @@
   }
 
   // ---------- 대출취급 단계별 보드 ----------
-  let loanView = (() => { try { return localStorage.getItem('loanView') || 'board'; } catch (e) { return 'board'; } })();
+  let loanView = (() => { try { return localStorage.getItem('loanView') || 'list'; } catch (e) { return 'list'; } })();
   function boardHtml(arr){
     const loans = arr.filter(t => t.task_type === 'loan' && isOpen(t)).sort((x, y) => loanSort === 'new' ? y.id - x.id : x.id - y.id);
     if (!loans.length) return '';
@@ -1388,6 +1407,7 @@
     $('viewSeg').style.display = divn === 'credit' && !closedView ? '' : 'none';
     document.querySelectorAll('#viewSeg button').forEach(b => { const on = b.dataset.view === (boardOn ? 'board' : 'list'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     { const th = document.querySelector('#shared .thead'); if (th) th.style.display = boardOn ? 'none' : ''; }
+    { const lp = document.querySelector('#shared > .list-panel'); if (lp) lp.classList.toggle('ltable', divn === 'credit' && !boardOn); }
     document.querySelectorAll('#sortSeg button').forEach(b => b.classList.toggle('on', b.dataset.sort === loanSort));
     $('tiles').style.display = closedView ? 'none' : '';
     const thSpans = document.querySelectorAll('#shared .thead span'); if (thSpans[4]) thSpans[4].textContent = closedView ? '완료일' : divn === 'credit' ? '' : '기한';
