@@ -352,7 +352,7 @@ function renderApDetail(){
   const tot = reqs.map(r => `<td class="${c.chosen_firm_id === r.firm_id ? 'chosen' : ''}" data-tot="${r.id}">${apWon(apReqSum(r, props).total)}</td>`).join('');
   const save = reqs.map(r => `<td>${can ? `<button class="btn primary small" data-act="save" data-r="${r.id}" style="width:100%">💾 ${esc(apFirmName(r.firm_id))} 저장</button>` : ''}</td>`).join('');
   $('apDetailPanel').innerHTML = `
-    <div class="ph"><div><div style="margin-bottom:8px"><span class="chip sc-${esc(c.scope)}">${esc(c.scope)}</span> <span class="chip" style="background:#fdf2f8;color:#9d174d">감정평가</span></div><h2>${esc(c.debtor_name)}</h2></div><button class="x" data-act="close">✕</button></div>
+    <div class="ph"><div><div style="margin-bottom:8px"><span class="chip sc-${esc(c.scope)}">${esc(c.scope)}</span> <span class="chip" style="background:#fdf2f8;color:#9d174d">감정평가</span></div><h2>${esc(c.debtor_name)}</h2></div><button class="x" data-act="close" aria-label="닫기">✕</button></div>
     ${c.archived_at ? `<div style="margin-top:12px;padding:9px 12px;border-radius:8px;background:#f1f2f4;font-size:13.5px">📦 보관함 · ${esc(c.archived_at.slice(0, 10))} ${esc(nameOf(c.archived_by))}님이 보관했어요</div>` : ''}
     <div class="apinfo">
       <div><div class="k">의뢰번호</div><div class="v">${esc(apCaseNo(c))}</div></div>
@@ -537,7 +537,7 @@ function apOpenForm(id, prefill, loanPre){
   const props = c ? apProps(c) : [], have = new Set(c ? c.appraisal_requests.map(r => r.firm_id) : []);
   const notify = new Set(c ? c.notify_emails : [me]);
   $('apFormPanel').innerHTML = `
-    <div class="ph"><h2>${c ? '감정평가 의뢰 수정' : '새 감정평가 의뢰'}</h2><button class="x" data-act="close">✕</button></div>
+    <div class="ph"><h2>${c ? '감정평가 의뢰 수정' : '새 감정평가 의뢰'}</h2><button class="x" data-act="close" aria-label="닫기">✕</button></div>
     <label>본점 / 지점 <span style="color:var(--danger)">*</span></label>
     <div class="checks" id="apfScope">${['본점', '지점'].map(v => `<label><input type="radio" name="apfScopeR" value="${v}" ${c && c.scope === v ? 'checked' : ''}/> ${v}</label>`).join('')}</div>
     <label>취급구분 <span style="color:var(--danger)">*</span></label>
@@ -951,7 +951,7 @@ function apFaxPage(c, firm, purpose){
 function apOpenFax(c){
   const reqs = apReqs(c), st = apSettings[c.scope] || {};
   const miss = !st.staff_text && !st.contact_text;
-  $('apFaxPanel').innerHTML = `<div class="ph"><h2>📠 감정평가 의뢰서 (팩스)</h2><button class="x" data-fx="close">✕</button></div>
+  $('apFaxPanel').innerHTML = `<div class="ph"><h2>📠 감정평가 의뢰서 (팩스)</h2><button class="x" data-fx="close" aria-label="닫기">✕</button></div>
     <div class="apsec" style="margin-top:6px"><div class="k">수신처 (체크한 기관마다 의뢰서가 기관마다 따로 인쇄되고, 물건이 많으면 여러 장으로 나뉩니다)</div>
       ${reqs.length ? `<div id="apFaxFirms">${reqs.map(r => { const f = apFirms.find(x => x.id === r.firm_id) || {}; return `<div class="fxr" data-fid="${r.firm_id}">
         <label><input type="checkbox" value="${r.firm_id}" checked/> ${esc(apFirmName(r.firm_id))}</label>
@@ -1338,7 +1338,7 @@ function apBundleRender(){
   if (!c || !req){ apBundleClose(); return; }
   const props = apProps(c), units = apUnits(props, req.bundles), inB = new Set(units.filter(u => u.group).flatMap(u => u.members.map(m => m.id)));
   const nm = apFirmName(req.firm_id);
-  $('apBundlePanel').innerHTML = `<div class="ph"><h2>🔗 물건 묶기 · ${esc(nm)}</h2><button class="x" data-bn="close">✕</button></div>
+  $('apBundlePanel').innerHTML = `<div class="ph"><h2>🔗 물건 묶기 · ${esc(nm)}</h2><button class="x" data-bn="close" aria-label="닫기">✕</button></div>
     <div class="muted" style="margin:6px 0 12px;font-size:13px">${esc(nm)}에서 여러 물건의 가격을 <b>한 번에</b> 불러줬다면 그 물건들을 묶으세요. 묶은 물건은 가격표에서 한 칸으로 입력해요. 다른 평가기관에는 영향이 없어요.</div>
     ${units.filter(u => u.group).length ? `<div style="font-weight:800;margin-bottom:6px">현재 묶음</div>${units.filter(u => u.group).map(u => `<div class="aprec" style="cursor:default;display:flex;align-items:center;gap:10px"><div style="flex:1"><b>🔗 ${esc(apNos(u))}번 일괄</b><div class="m">${u.members.map(m => esc(m.address)).join(' / ')}</div></div><button class="btn small danger" data-bn="unbind" data-i="${u.bi}">풀기</button></div>`).join('')}` : '<div class="muted" style="margin-bottom:8px">아직 묶은 물건이 없어요.</div>'}
     <div style="font-weight:800;margin:14px 0 6px">새로 묶기 <span class="muted" style="font-weight:500">(2개 이상 체크)</span></div>

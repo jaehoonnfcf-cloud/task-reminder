@@ -70,12 +70,12 @@ function pfOrigDraw(){
   const cumMax = Math.max(D.rows[n - 1].cum, D.tgt || 0, P.count ? P.rows[n - 1 > P.rows.length - 1 ? P.rows.length - 1 : n - 1].cum : 0, 1), n2 = pfNice(0, cumMax * 1.06, 3), top2 = t + H1 + gap, y2 = (v) => top2 + H2 * (1 - v / n2.b);
   const fmtT = (v) => (v / 100).toLocaleString('ko-KR', { maximumFractionDigits: 1 });
   let g = '';
-  n1.t.forEach(v => { g += `<line x1="${l}" x2="${W - r}" y1="${y1(v).toFixed(1)}" y2="${y1(v).toFixed(1)}" stroke="#edeff4"/><text x="${l - 8}" y="${(y1(v) + 4).toFixed(1)}" font-size="11" fill="#8a90a0" text-anchor="end">${fmtT(v)}</text>`; });
-  n2.t.forEach(v => { g += `<line x1="${l}" x2="${W - r}" y1="${y2(v).toFixed(1)}" y2="${y2(v).toFixed(1)}" stroke="#edeff4"/><text x="${l - 8}" y="${(y2(v) + 4).toFixed(1)}" font-size="11" fill="#8a90a0" text-anchor="end">${fmtT(v)}</text>`; });
+  n1.t.forEach(v => { g += `<line x1="${l}" x2="${W - r}" y1="${y1(v).toFixed(1)}" y2="${y1(v).toFixed(1)}" stroke="#edeff4"/><text x="${l - 8}" y="${(y1(v) + 4).toFixed(1)}" font-size="11" fill="#626879" text-anchor="end">${fmtT(v)}</text>`; });
+  n2.t.forEach(v => { g += `<line x1="${l}" x2="${W - r}" y1="${y2(v).toFixed(1)}" y2="${y2(v).toFixed(1)}" stroke="#edeff4"/><text x="${l - 8}" y="${(y2(v) + 4).toFixed(1)}" font-size="11" fill="#626879" text-anchor="end">${fmtT(v)}</text>`; });
   g += `<text x="${l}" y="${t - 3}" font-size="11" font-weight="700" fill="#44546f">주별 취급액 (억원)</text><text x="${l}" y="${top2 - 6}" font-size="11" font-weight="700" fill="#44546f">연 누계 (억원)</text>`;
   D.rows.forEach(q => { if (!q.has) return; const hh = y1(0) - y1(q.hq), hb = y1(0) - y1(q.br); g += `<rect x="${(x0(q.i) - bw / 2).toFixed(1)}" y="${(y1(0) - hh).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0, hh).toFixed(1)}" fill="${PFO_HQ}"/><rect x="${(x0(q.i) - bw / 2).toFixed(1)}" y="${(y1(0) - hh - hb).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0, hb).toFixed(1)}" fill="${PFO_BR}"/>`; });
   // 월 눈금 (그 달 첫 주)
-  let pm = -1; D.rows.forEach(q => { const m = +q.w.slice(5, 7); if (m !== pm){ pm = m; g += `<text x="${x0(q.i).toFixed(1)}" y="${H - 6}" font-size="11" fill="#8a90a0" text-anchor="middle">${m}월</text>`; } });
+  let pm = -1; D.rows.forEach(q => { const m = +q.w.slice(5, 7); if (m !== pm){ pm = m; g += `<text x="${x0(q.i).toFixed(1)}" y="${H - 6}" font-size="11" fill="#626879" text-anchor="middle">${m}월</text>`; } });
   if (P.count) { const pp = P.rows.slice(0, n).map((q, i) => `${x0(i).toFixed(1)},${y2(q.cum).toFixed(1)}`).join(' '); g += `<polyline points="${pp}" fill="none" stroke="#b9bfcc" stroke-width="1.5"/>`; }
   if (D.tgt) g += `<line x1="${l}" x2="${W - r}" y1="${y2(D.tgt).toFixed(1)}" y2="${y2(D.tgt).toFixed(1)}" stroke="#16181d" stroke-opacity=".5" stroke-width="1.5" stroke-dasharray="5 4"/><text x="${W - r}" y="${(y2(D.tgt) - 5).toFixed(1)}" font-size="11" font-weight="700" fill="#44546f" text-anchor="end">연 목표 ${fmtT(D.tgt)}억</text>`;
   const upto = D.rows.slice(0, D.last + 1), pts = upto.map(q => `${x0(q.i).toFixed(1)},${y2(q.cum).toFixed(1)}`).join(' ');

@@ -3,7 +3,7 @@
 // 저장: link_cats(분류) · links(링크). 전역(sb, $, esc, me, isAdmin, divn, toast)을 함께 쓴다.
 
 let lkCats = [], lkRows = [], lkQ = '', lkEdit = null;   // lkEdit: 수정 중인 링크 {id?, cat_id, ...}
-const LK_COLORS = ['#5b4bff', '#12a150', '#e5484d', '#c77700', '#0c66e4', '#8e4ec6', '#0d9488', '#db2777'];
+const LK_COLORS = ['#5b4bff', '#0d783b', '#ce1d23', '#975a00', '#0c66e4', '#8e4ec6', '#0d9488', '#db2777'];
 const lkColor = (s) => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.codePointAt(0)) >>> 0; return LK_COLORS[h % LK_COLORS.length]; };
 const lkHost = (u) => { try { return new URL(u).host.replace(/^www\./, ''); } catch (e) { return u; } };
 const lkInitial = (t) => { const m = String(t).trim().match(/[0-9A-Za-z가-힣]/); return m ? m[0].toUpperCase() : '•'; };
@@ -76,7 +76,7 @@ function lkFavOk(img){ if (img.naturalWidth < 2) return img.remove(); lkFavDone.
     <label>사이트 이름 <span style="color:var(--danger)">*</span></label><input id="lkfTitle" maxlength="80" placeholder="예: 인터넷등기소" />
     <label>주소 <span style="color:var(--danger)">*</span></label><input id="lkfUrl" maxlength="2000" inputmode="url" placeholder="https://..." autocomplete="off" />
     <label>설명 (선택)</label><input id="lkfNote" maxlength="100" placeholder="예: 등기부등본 열람·발급" />
-    <label>아이콘 이미지 주소 (선택 · 비우면 사이트 아이콘 자동)</label><div style="display:flex;gap:10px;align-items:center"><span id="lkfIcoPv"></span><input id="lkfIcon" maxlength="2000" inputmode="url" placeholder="https://.../logo.png" autocomplete="off" /></div>
+    <label for="lkfIcon">아이콘 이미지 주소 (선택 · 비우면 사이트 아이콘 자동)</label><div style="display:flex;gap:10px;align-items:center"><span id="lkfIcoPv"></span><input id="lkfIcon" maxlength="2000" inputmode="url" placeholder="https://.../logo.png" autocomplete="off" /></div>
     <label class="chk"><input type="checkbox" id="lkfPin" /> ★ 자주 쓰는 사이트 (맨 위에 표시)</label>
     <p class="muted" style="margin:12px 0 0;line-height:1.5">⚠ 비밀번호·아이디 같은 정보는 이름이나 설명에 적지 마세요. 팀원 모두에게 보여요.</p>
     <div class="acts" style="margin-top:18px;display:flex;gap:8px"><button class="btn primary" data-lf="save" style="min-height:44px;padding:8px 26px">저장</button><button class="btn" data-lf="close" style="min-height:44px">취소</button></div></div>`;

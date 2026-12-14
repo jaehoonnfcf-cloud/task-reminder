@@ -25,10 +25,10 @@ const evMonthShift = (ym, n) => { const [y, m] = ym.split('-').map(Number), t = 
   .evmon{ background:#fff; border-radius:22px; box-shadow:var(--sh); padding:14px 12px 12px; min-width:0; }
   .evmon h3{ margin:0 0 8px 6px; font-size:18px; letter-spacing:-.03em; }
   .evgrid{ display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; }
-  .evdh{ text-align:center; font-size:12px; font-weight:700; color:var(--muted); padding:2px 0; } .evdh.d0{ color:#e5484d; } .evdh.d6{ color:#3b6cf5; }
+  .evdh{ text-align:center; font-size:12px; font-weight:700; color:var(--muted); padding:2px 0; } .evdh.d0{ color:#ce1d23; } .evdh.d6{ color:#3b6cf5; }
   .evd{ min-height:96px; border-radius:12px; background:var(--field); padding:5px 4px 4px; cursor:pointer; min-width:0; overflow:hidden; border:2px solid transparent; }
   .evd:hover{ border-color:#c9d3ea; } .evd.emp{ visibility:hidden; cursor:default; } .evd.today{ border-color:#16181d; }
-  .evd .n{ font-size:12.5px; font-weight:800; color:#44546f; margin-bottom:2px; } .evd.d0 .n,.evd.hol .n{ color:#e5484d; } .evd.d6 .n{ color:#3b6cf5; }
+  .evd .n{ font-size:12.5px; font-weight:800; color:#44546f; margin-bottom:2px; } .evd.d0 .n,.evd.hol .n{ color:#ce1d23; } .evd.d6 .n{ color:#3b6cf5; }
   .evd.past{ opacity:.6; } .evd.hasck{ background:#eaf8f5; }
   .evc{ display:block; font-size:11.5px; font-weight:700; border-radius:6px; padding:1px 5px; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .evc.me{ outline:2px solid #16181d; outline-offset:-1px; }
