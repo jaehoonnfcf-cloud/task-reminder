@@ -728,6 +728,12 @@
   .scope-h.sc-본점{ background:#e7effc; color:#1d4fa8; } .scope-h.sc-지점{ background:#e3f4e8; color:#166534; }
   .scope-h.sc-통합{ background:#fff1cc; color:#7a4b00; } .scope-h.sc-미지정{ background:#eef1f5; color:#55606e; }
   .lane-empty{ padding:10px 8px; font-size:13px; color:var(--muted); text-align:center; }
+  /* 휴대폰 대출취급: 내 차례 → 요약 타일 → 단계별 보드 → 금액·단계 요약 순으로 (보드까지 내려가는 거리를 줄인다) */
+  @media (max-width:760px){
+    #app[data-div="credit"] #myTurn{ order:0; } #app[data-div="credit"] #tiles{ order:1; }
+    #app[data-div="credit"] #shared > .list-panel{ order:2; }
+    #app[data-div="credit"] #loanDash{ order:3; } #app[data-div="credit"] #smBand{ order:4; }
+  }
   @media (max-width:760px){
     .board{ grid-template-columns:repeat(5,82%); scroll-snap-type:x mandatory; margin:0 -12px; padding:2px 12px 8px; }
     .lane{ scroll-snap-align:start; }
