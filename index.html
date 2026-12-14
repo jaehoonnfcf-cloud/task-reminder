@@ -41,6 +41,10 @@
   input,textarea,select{ width:100%; padding:10px 12px; border:1px solid #cfd4dc; border-radius:8px; background:#fff; min-height:44px; -webkit-appearance:none; appearance:none; }
   textarea{ min-height:84px; resize:vertical; }
   input:focus,textarea:focus,select:focus{ outline:2px solid var(--accent); outline-offset:-1px; border-color:transparent; }
+  /* 키보드로 이동할 때만 보이는 포커스 링 (마우스 클릭엔 안 보임) */
+  :where(button, a[href], summary, [role="button"], [tabindex]:not([tabindex="-1"])):focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  .panel[tabindex="-1"]:focus{ outline:none; }
+  .sr-only{ position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0; }
   select{ background:#fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8'><path d='M1 1l5 5 5-5' fill='none' stroke='%23626f86' stroke-width='2'/></svg>") no-repeat right 12px center; padding-right:34px; }
   input[type=date]{ display:block; min-width:0; }
   label{ display:block; font-size:13px; font-weight:600; color:#44546f; margin:14px 0 5px; }
@@ -239,7 +243,7 @@
   .empty{ color:var(--muted); font-size:14px; padding:36px 16px; text-align:center; }
 
   /* ---------- 모달 ---------- */
-  .ov{ display:none; position:fixed; inset:0; z-index:20; background:rgba(9,30,66,.6); overflow-y:auto; -webkit-overflow-scrolling:touch; padding:max(24px, env(safe-area-inset-top)) 12px 32px; }
+  .ov{ display:none; position:fixed; inset:0; z-index:20; background:rgba(9,30,66,.6); overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:max(24px, env(safe-area-inset-top)) 12px 32px; }
   #dropOv{ z-index:30; }
   .panel{ background:#fff; border-radius:14px; max-width:620px; margin:0 auto; padding:22px; box-shadow:0 12px 40px rgba(9,30,66,.4); }
   .panel h2{ margin:0; font-size:19px; line-height:1.35; word-break:break-word; }
@@ -653,8 +657,8 @@
 <div id="login"><div class="login-card">
   <h1>🧚 할일요정</h1>
   <p class="muted">등록된 이메일과 비밀번호로 로그인합니다.</p>
-  <input id="emailInput" type="email" placeholder="이메일" autocomplete="username" />
-  <input id="pwInput" type="password" placeholder="비밀번호" autocomplete="current-password" />
+  <input id="emailInput" type="email" placeholder="이메일" aria-label="이메일" autocomplete="username" />
+  <input id="pwInput" type="password" placeholder="비밀번호" aria-label="비밀번호" autocomplete="current-password" />
   <button class="btn primary" id="loginBtn" style="width:100%;margin-top:12px;min-height:46px">로그인</button>
   <p id="loginMsg" class="muted"></p>
 </div></div>
@@ -702,12 +706,12 @@
         <div class="seg" id="typeSeg">
           <button data-type="all">전체</button><button data-type="loan">대출진행</button><button data-type="general">일반업무</button>
         </div>
-        <select id="scopeSel"><option value="all">본점·지점·통합</option><option value="본점">본점</option><option value="지점">지점</option><option value="통합">통합</option></select>
+        <select id="scopeSel" aria-label="소속 구분"><option value="all">본점·지점·통합</option><option value="본점">본점</option><option value="지점">지점</option><option value="통합">통합</option></select>
         <div class="seg" id="stSeg"><button data-st="open">진행중 <span id="nStOpen"></span></button><button data-st="closed">✅ 완료내역 <span id="nStClosed"></span></button></div>
         <div class="seg" id="sortSeg" style="display:none"><button data-sort="old">과거순</button><button data-sort="new">최신등록순</button></div>
-        <select id="status" style="display:none"><option value="open">미완료</option><option value="closed">완료내역</option><option value="done">완료</option><option value="drop">미진행</option><option value="all">전체 상태</option></select>
+        <select id="status" style="display:none" aria-label="상태"><option value="open">미완료</option><option value="closed">완료내역</option><option value="done">완료</option><option value="drop">미진행</option><option value="all">전체 상태</option></select>
         <label class="chk"><input type="checkbox" id="mine" /> 내 업무만</label>
-        <input id="q" class="search" type="search" placeholder="🔍 업무·고객명·요청자 검색" />
+        <input id="q" class="search" type="search" aria-label="업무 검색" placeholder="🔍 업무·고객명·요청자 검색" />
       </div>
       <div class="thead"><span>구분</span><span>업무</span><span>진행</span><span>담당</span><span>기한</span><span></span></div>
       <div id="list"></div>
@@ -745,7 +749,7 @@
 
 <!-- 개인 할 일 -->
 <div class="ov" id="pfOv"><div class="panel" style="max-width:480px">
-  <div class="ph"><h2 id="pfHead">개인 할 일</h2><button class="x" id="pfClose">✕</button></div>
+  <div class="ph"><h2 id="pfHead">개인 할 일</h2><button class="x" id="pfClose" aria-label="닫기">✕</button></div>
   <label>할 일</label><input id="pfTitle" maxlength="200" />
   <label>메모 (선택)</label><textarea id="pfDetail" rows="2"></textarea>
   <div class="row">
@@ -757,7 +761,7 @@
 
 <!-- 고정업무 -->
 <div class="ov" id="prOv"><div class="panel" style="max-width:520px">
-  <div class="ph"><h2 id="prHead">고정업무 등록</h2><button class="x" id="prClose">✕</button></div>
+  <div class="ph"><h2 id="prHead">고정업무 등록</h2><button class="x" id="prClose" aria-label="닫기">✕</button></div>
   <label>업무 이름</label><input id="prTitle" maxlength="200" placeholder="예: 월말 연체현황 보고" />
   <label>메모 (선택)</label><textarea id="prDetail" rows="2"></textarea>
   <label>반복 주기</label>
@@ -776,7 +780,7 @@
 
 <!-- 내 프로필 -->
 <div class="ov" id="profOv"><div class="panel" style="max-width:420px">
-  <div class="ph"><h2>내 프로필</h2><button class="x" id="pClose">✕</button></div>
+  <div class="ph"><h2>내 프로필</h2><button class="x" id="pClose" aria-label="닫기">✕</button></div>
   <div style="display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:16px">
     <div id="pAvWrap"></div>
     <div class="acts" style="justify-content:center;margin:0">
@@ -795,7 +799,7 @@
 
 <!-- 관리자: 담당자 관리 -->
 <div class="ov" id="adminOv"><div class="panel" style="max-width:980px">
-  <div class="ph"><h2>⚙ 관리자 · 담당자 관리</h2><button class="x" id="aClose">✕</button></div>
+  <div class="ph"><h2>⚙ 관리자 · 담당자 관리</h2><button class="x" id="aClose" aria-label="닫기">✕</button></div>
   <div class="kv"><div class="k">담당자 목록 · 체크하면 바로 저장됩니다 (권한이 없는 구분은 보기만 가능)</div>
     <div id="aList"></div></div>
   <div class="kv" style="margin-top:24px"><div class="k">감정평가기관 목록 · 평가법인명 / 연락처 / 팩스 (의뢰서 수신처에 인쇄됩니다)</div><div id="aFirms"></div></div>
@@ -816,7 +820,7 @@
 
 <!-- 대출 미진행 처리 -->
 <div class="ov" id="dropOv"><div class="panel" style="max-width:460px">
-  <div class="ph"><h2>⛔ 대출 미진행 처리</h2><button class="x" id="dClose">✕</button></div>
+  <div class="ph"><h2>⛔ 대출 미진행 처리</h2><button class="x" id="dClose" aria-label="닫기">✕</button></div>
   <p id="dInfo" style="margin:14px 0 0;line-height:1.55"></p>
   <label>사유 (선택)</label><input id="dReason" maxlength="100" placeholder="직접 입력하거나 아래에서 고르세요" />
   <div class="reasons" id="dChips">
@@ -831,7 +835,7 @@
 
 <!-- 등록/수정 폼 -->
 <div class="ov" id="formOv"><div class="panel">
-  <div class="ph"><h2 id="fHead">새 업무 등록</h2><button class="x" id="fClose">✕</button></div>
+  <div class="ph"><h2 id="fHead">새 업무 등록</h2><button class="x" id="fClose" aria-label="닫기">✕</button></div>
   <label>본점 / 지점 / 통합 <span style="color:var(--danger)">*</span></label>
   <select id="fScope"><option value="">선택하세요 (필수)</option><option value="본점">본점</option><option value="지점">지점</option><option value="통합">통합</option></select>
   <div id="fTypeRow">
@@ -1520,9 +1524,14 @@
 
   // ---------- 실시간 갱신 (새로고침 없이 반영) ----------
   let rtChan = null, rtTimer = null, toastTimer = null;
+  // 화면낭독기 알림: 항상 떠 있는 숨김 영역에 써야 안정적으로 읽힌다
+  function announce(msg){
+    let r = $('srLive'); if (!r){ r = document.createElement('div'); r.id = 'srLive'; r.className = 'sr-only'; r.setAttribute('role', 'status'); r.setAttribute('aria-live', 'polite'); document.body.appendChild(r); }
+    r.textContent = ''; setTimeout(() => { r.textContent = String(msg); }, 50);
+  }
   function toast(msg){
     let t = $('toast'); if (!t){ t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; t.onclick = () => t.remove(); document.body.appendChild(t); }
-    t.textContent = msg; clearTimeout(toastTimer); toastTimer = setTimeout(() => { const x = $('toast'); if (x) x.remove(); }, 5000);
+    t.textContent = msg; announce(msg); clearTimeout(toastTimer); toastTimer = setTimeout(() => { const x = $('toast'); if (x) x.remove(); }, 5000);
   }
   function scheduleReload(){ clearTimeout(rtTimer); rtTimer = setTimeout(() => { if (me) loadTasks(); }, 400); }   // 여러 변경이 연달아 와도 한 번만
   let memberTimer = null;
@@ -1738,7 +1747,7 @@
     const lbl = `<span class="chip" style="background:#e9f2ff;color:#0b5cc4;margin-right:4px">${DIVS[taskDiv(t)]}</span>${t.scope ? `<span class="chip sc-${esc(t.scope)}" style="margin-right:4px">${esc(t.scope)}</span>` : ''}<span class="tp ${loan ? 'loan' : ''}">${loan ? '대출진행' : '일반업무'}</span> `
       + (g === 'drop' ? '<span class="chip" style="background:#f1e9e9;color:#7a3b3b">미진행</span>' : g === 'over' ? '<span class="chip over">기한초과</span>' : g === 'today' ? '<span class="chip today">오늘마감</span>' : g === 'done' ? '<span class="chip ok">완료</span>' : '');
     const cdraft = ($('cmtInput') && openId === t.id) ? $('cmtInput').value : '';
-    $('detailPanel').innerHTML = `<div class="ph"><div><div style="margin-bottom:8px">${lbl}</div><h2>${esc(t.title)}</h2></div><button class="x" data-d="close">✕</button></div>${body}
+    $('detailPanel').innerHTML = `<div class="ph"><div><div style="margin-bottom:8px">${lbl}</div><h2>${esc(t.title)}</h2></div><button class="x" data-d="close" aria-label="닫기">✕</button></div>${body}
       <div class="kv cmts" id="cmtWrap"><div class="k">💬 댓글 <span id="cmtN"></span></div><div id="cmtList" class="cmtlist"><div class="muted">불러오는 중…</div></div>
         ${canCmt(t) ? `<div class="cmtnew"><textarea id="cmtInput" rows="2" maxlength="1000" placeholder="댓글을 입력하세요 (Enter 등록 · Shift+Enter 줄바꿈)"></textarea><button class="btn primary small" id="cmtSend">등록</button></div>` : '<div class="muted" style="margin-top:6px">이 업무에 댓글을 쓸 권한이 없어 보기만 할 수 있어요.</div>'}</div>
       ${canAct(t) ? `<div class="foot"><button class="btn" data-d="edit">✏ 수정</button>${ownerOrAdmin(t) ? '<button class="btn danger" data-d="del">삭제</button>' : ''}</div>` : `<div class="foot"><span class="muted">👀 이 업무구분에 대한 권한이 없어 보기만 할 수 있어요.</span></div>`}`;
@@ -2018,7 +2027,7 @@
       <input type="checkbox" class="pchk pc" ${t.done_at ? 'checked' : ''} title="완료 체크" />
       <div class="pt"><div class="tt">${esc(t.title)}${t.recurring_id ? ' <span class="chip rc">🔁 고정</span>' : ''}</div>${t.detail ? `<div class="ts">${esc(t.detail)}</div>` : ''}</div>
       <div class="pdue">${chip}</div>
-      <div class="pbtns"><button class="btn small" data-pa="edit" title="수정">✏</button><button class="btn small danger" data-pa="del" title="삭제">🗑</button></div></div>`;
+      <div class="pbtns"><button class="btn small" data-pa="edit" title="수정" aria-label="수정">✏</button><button class="btn small danger" data-pa="del" title="삭제" aria-label="삭제">🗑</button></div></div>`;
   }
   function todoHtml(today){
     const open = ptasks.filter(t => !t.done_at);
@@ -2046,7 +2055,7 @@
         <div><div class="tt">🔁 ${esc(r.title)}</div><div class="ts" style="white-space:normal">${esc(ruleText(r))}${r.detail ? ' · ' + esc(r.detail) : ''}</div></div>
         <div class="rnext">${nx ? `다음 일정 <b>${fmtMDW(nx)}</b>` : (r.active ? '' : '사용 안 함')}</div>
         <div class="pbtns"><label class="chk" style="font-size:13px"><input type="checkbox" data-ra="toggle" ${r.active ? 'checked' : ''}/> 사용</label>
-          <button class="btn small" data-ra="edit" title="수정">✏</button><button class="btn small danger" data-ra="del" title="삭제">🗑</button></div></div>`;
+          <button class="btn small" data-ra="edit" title="수정" aria-label="수정">✏</button><button class="btn small danger" data-ra="del" title="삭제" aria-label="삭제">🗑</button></div></div>`;
     }).join('');
   }
 
@@ -2318,6 +2327,7 @@
 
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape'){ if ($('calOv') && $('calOv').style.display === 'block') calClose(); else if ($('apPvOv').style.display === 'block') apClosePv(); else if ($('apFaxOv').style.display === 'block') apCloseFax(); else if ($('apFormOv').style.display === 'block') apCloseForm(); else if ($('apDetailOv').style.display === 'block') apCloseDetail(); else if ($('dropOv').style.display === 'block') closeDrop(); else if ($('prOv').style.display === 'block') closePr(); else if ($('pfOv').style.display === 'block') closePf(); else if ($('formOv').style.display === 'block') closeForm(); else if ($('profOv').style.display === 'block') closeProfile(); else if ($('adminOv').style.display === 'block') closeAdmin(); else if ($('detailOv').style.display === 'block') closeDetail(); } });
 </script>
+<script src="a11y.js?v=1"></script>
 <script src="appraisal.js?v=55"></script>
 <script src="appreply.js?v=2"></script>
 <script src="calendar.js?v=6"></script>

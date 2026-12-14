@@ -76,7 +76,7 @@ function lkFavOk(img){ if (img.naturalWidth < 2) return img.remove(); lkFavDone.
     <label>사이트 이름 <span style="color:var(--danger)">*</span></label><input id="lkfTitle" maxlength="80" placeholder="예: 인터넷등기소" />
     <label>주소 <span style="color:var(--danger)">*</span></label><input id="lkfUrl" maxlength="2000" inputmode="url" placeholder="https://..." autocomplete="off" />
     <label>설명 (선택)</label><input id="lkfNote" maxlength="100" placeholder="예: 등기부등본 열람·발급" />
-    <label>아이콘 이미지 주소 (선택 · 비우면 사이트 아이콘 자동)</label><div style="display:flex;gap:10px;align-items:center"><span id="lkfIcoPv"></span><input id="lkfIcon" maxlength="2000" inputmode="url" placeholder="https://.../logo.png" autocomplete="off" /></div>
+    <label for="lkfIcon">아이콘 이미지 주소 (선택 · 비우면 사이트 아이콘 자동)</label><div style="display:flex;gap:10px;align-items:center"><span id="lkfIcoPv"></span><input id="lkfIcon" maxlength="2000" inputmode="url" placeholder="https://.../logo.png" autocomplete="off" /></div>
     <label class="chk"><input type="checkbox" id="lkfPin" /> ★ 자주 쓰는 사이트 (맨 위에 표시)</label>
     <p class="muted" style="margin:12px 0 0;line-height:1.5">⚠ 비밀번호·아이디 같은 정보는 이름이나 설명에 적지 마세요. 팀원 모두에게 보여요.</p>
     <div class="acts" style="margin-top:18px;display:flex;gap:8px"><button class="btn primary" data-lf="save" style="min-height:44px;padding:8px 26px">저장</button><button class="btn" data-lf="close" style="min-height:44px">취소</button></div></div>`;
