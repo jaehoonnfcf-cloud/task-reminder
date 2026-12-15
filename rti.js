@@ -12,11 +12,12 @@ const rtiW = (n) => Number(n || 0).toLocaleString('ko-KR');
 const rtiComma = (s) => { const d = String(s ?? '').replace(/[^0-9]/g, ''); return d ? Number(d).toLocaleString('ko-KR') : ''; };
 const rtiPctTxt = (n) => `${(Math.round(Number(n) * 100) / 100).toFixed(2)}%`;
 const rtiR2 = (n) => Math.round(n * 100) / 100;
+const rtiBaseMonth = (d) => (d && d.baseMonth !== undefined ? d.baseMonth : rtiS().base_month);   // 건별 기준월(예전 저장 건은 기준값의 기준월)
 
 // ---------- 계산 (화면·저장·인쇄가 모두 이 함수를 쓴다) ----------
 function rtiNewData(){
   const s = rtiS();
-  return { monthly: 0, jeonse: 0, estMonthly: 0, estJeonse: 0, baseRate: s.base_rate, estRatio: s.est_ratio, stressEx: s.stress_existing, stressNew: s.stress_new,
+  return { monthly: 0, jeonse: 0, estMonthly: 0, estJeonse: 0, baseRate: s.base_rate, baseMonth: s.base_month, estRatio: s.est_ratio, stressEx: s.stress_existing, stressNew: s.stress_new,
     existing: [{ p: 0, r: 0, t: 'v' }, { p: 0, r: 0, t: 'v' }], news: [{ p: 0, r: 0, t: 'v' }], refRate: s.ref_loan_rate, forced: false };
 }
 function rtiStale(m){   // '2026년 3월' 형태의 기준 시점이 3개월 넘게 지났는지
@@ -181,6 +182,7 @@ function renderRtiEditor(){
         <tr class="est"><td>추정-전세</td><td>${rtiIn('estJeonse', d.estJeonse, true)}</td><td class="muted">× 기준금리 × 추정비율</td><td class="calc" data-o="eJ"></td></tr></tbody>
         <tfoot><tr><td>합계</td><td></td><td></td><td data-o="income"></td></tr></tfoot></table></div>
         <div class="dbline" style="margin-top:12px"><label style="margin:0">기준금리(수신금리) <input data-f="baseRate" inputmode="decimal" value="${d.baseRate}" style="width:80px;text-align:right" ${can ? '' : 'disabled'} /> %</label>
+          <label style="margin:0">기준월 <input data-f="baseMonth" placeholder="예: 2026년 9월" maxlength="20" value="${esc(rtiBaseMonth(d))}" style="width:120px;text-align:center" ${can ? '' : 'disabled'} /></label>
           <label style="margin:0">추정비율 <input data-f="estRatio" inputmode="decimal" value="${d.estRatio}" style="width:70px;text-align:right" ${can ? '' : 'disabled'} /> %</label></div></div>
       <div class="rtibox"><h3>〈이자비용 계산〉</h3><div class="rtiscroll"><table class="rtitbl"><thead><tr><th>구분</th><th>원금</th><th>금리(%)</th><th>금리유형</th><th>Stress 포함 금리</th><th>연간이자비용</th><th></th></tr></thead><tbody>
         ${rtiLoanRows(d.existing, 'ex', d.refRate !== undefined ? d.refRate : s.ref_loan_rate)}${rtiLoanRows(d.news, 'nw', '')}</tbody>
@@ -203,6 +205,7 @@ function rtiRead(){   // 화면 입력값을 draft 에 반영
     const f = inp.dataset.f, g = inp.dataset.g;
     if (g){ const row = (g === 'ex' ? d.existing : d.news)[+inp.dataset.i]; if (row) row[f] = f === 't' ? (inp.value === 'f' ? 'f' : 'v') : f === 'p' ? rtiNum(inp.value) : rtiPct(inp.value); return; }
     if (f === 'forced'){ d.forced = inp.checked; return; }
+    if (f === 'baseMonth'){ d.baseMonth = inp.value.trim(); return; }
     d[f] = ['baseRate', 'estRatio', 'stressEx', 'stressNew'].includes(f) ? rtiPct(inp.value) : rtiNum(inp.value);
   });
 }
@@ -222,7 +225,7 @@ function rtiRefresh(){
       <tr class="${D.kind === '주택' ? 'cur' : ''}"><th>주택 임대업</th><td>${s.th_house.toFixed(2)}배 이상</td><td>${s.th_house_ok.toFixed(2)}배 이상</td></tr>
       <tr class="${D.kind === '비주택' ? 'cur' : ''}"><th>비주택 임대업</th><td>${s.th_non_house.toFixed(2)}배 이상</td><td>${s.th_non_house_ok.toFixed(2)}배 이상</td></tr></table>
     <div class="muted" style="font-size:12px">※ 근린상가주택은 비주택임대업으로 계산</div>
-    <div style="margin-top:10px"><b>산출근거</b><br>• 기준금리: 한국은행고시 예금은행 수신금리(신규취급액 기준) <b>${rtiPctTxt(s.base_rate)}</b> (${esc(s.base_month)} 기준)<br>• 기존대출 참고금리: 예금은행 대출금리(잔액기준, 중소기업대출) <b>${rtiPctTxt(s.ref_loan_rate)}</b> (${esc(s.ref_loan_month)} 기준)<br>• Stress(스트레스 금리): 변동금리 대출에 가산, 3년 이상 고정금리는 제외. 기존대출 +${Number(d.stressEx).toFixed(2)}%p, 신규대출 +${Number(d.stressNew).toFixed(2)}%p<br><span class="muted">최저 1%p — 최근 3년간 예금은행 중소기업대출 신규취급 월별 가중평균금리의 최고치에서 최근 월 금리를 뺀 값(1%p 미만이면 1%p)</span><br>• 기존대출 금리: 실제 금리, 모르면 참고금리(잔액기준 중소기업대출 가중평균금리) 적용</div>
+    <div style="margin-top:10px"><b>산출근거</b><br>• 기준금리: 한국은행고시 예금은행 수신금리(신규취급액 기준) <b>${rtiPctTxt(d.baseRate)}</b> (${esc(rtiBaseMonth(d))} 기준)<br>• 기존대출 참고금리: 예금은행 대출금리(잔액기준, 중소기업대출) <b>${rtiPctTxt(s.ref_loan_rate)}</b> (${esc(s.ref_loan_month)} 기준)<br>• Stress(스트레스 금리): 변동금리 대출에 가산, 3년 이상 고정금리는 제외. 기존대출 +${Number(d.stressEx).toFixed(2)}%p, 신규대출 +${Number(d.stressNew).toFixed(2)}%p<br><span class="muted">최저 1%p — 최근 3년간 예금은행 중소기업대출 신규취급 월별 가중평균금리의 최고치에서 최근 월 금리를 뺀 값(1%p 미만이면 1%p)</span><br>• 기존대출 금리: 실제 금리, 모르면 참고금리(잔액기준 중소기업대출 가중평균금리) 적용</div>
     <div class="ex" style="margin-top:10px">* RTI 산정 예외 조건<br>1) 1억원 이하의 소액 대출<br>2) 상속, 채권보전을 위한 경매참가 등 불가피하게 채무를 인수하게 되는 경우</div>`;
 }
 $('rti').addEventListener('input', (e) => {
@@ -317,7 +320,7 @@ function rtiPrint(){
     <tr class="${D.kind === '주택' ? 'cur' : ''}"><td class="c">주택 임대업</td><td class="c">${s.th_house.toFixed(2)}배 이상</td><td class="c">${s.th_house_ok.toFixed(2)}배 이상</td></tr>
     <tr class="${D.kind === '비주택' ? 'cur' : ''}"><td class="c">비주택 임대업</td><td class="c">${s.th_non_house.toFixed(2)}배 이상</td><td class="c">${s.th_non_house_ok.toFixed(2)}배 이상</td></tr></table>
   <div class="note">※ 근린상가주택은 비주택임대업으로 계산 · RTI = 연간 임대소득 ÷ 연간 이자비용(해당 부동산임대업대출 + 해당 임대물건에 대한 기존대출)</div>
-  <h2>산출근거</h2><div class="note">• 기준금리: 한국은행고시 예금은행 수신금리(신규취급액 기준) ${rtiPctTxt(d.baseRate)} (${esc(s.base_month)} 기준)<br>• 기존대출 참고금리: 예금은행 대출금리(잔액기준, 중소기업대출) ${rtiPctTxt(s.ref_loan_rate)} (${esc(s.ref_loan_month)} 기준)</div>
+  <h2>산출근거</h2><div class="note">• 기준금리: 한국은행고시 예금은행 수신금리(신규취급액 기준) ${rtiPctTxt(d.baseRate)} (${esc(rtiBaseMonth(d))} 기준)<br>• 기존대출 참고금리: 예금은행 대출금리(잔액기준, 중소기업대출) ${rtiPctTxt(s.ref_loan_rate)} (${esc(s.ref_loan_month)} 기준)</div>
   <div class="ex">* RTI 산정 예외 조건: 1) 1억원 이하의 소액 대출 &nbsp; 2) 상속, 채권보전을 위한 경매참가 등 불가피하게 채무를 인수하게 되는 경우${d.forced ? ' (※ 이 건은 불가피한 채무 인수로 표시됨)' : ''}</div>
   ${D.memo ? `<h2>메모</h2><div class="note" style="white-space:pre-wrap">${esc(D.memo)}</div>` : ''}
   <div class="sg">확인자 : ${esc(nameOf(me))} (인)</div></body></html>`;
