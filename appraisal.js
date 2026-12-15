@@ -77,6 +77,7 @@ const apM2Py = (m2) => { const p = apPy(m2); return `${Number(m2).toLocaleString
   .apm tr.tot td:first-child{ text-align:left; }
   .apm th.f.chosen, .apm td.chosen{ background:#e6f7ee; }
   .apm .fh{ display:flex; align-items:center; gap:6px; font-size:15px; color:var(--ink); }
+  .apm .ftel{ display:block; margin:2px 0 4px; font-size:13px; font-weight:600; color:var(--ink); text-decoration:none; white-space:nowrap; } .apm .ftel:hover{ text-decoration:underline; }
   .apm .fh label{ display:inline-flex; align-items:center; gap:4px; margin:0; font-size:12.5px; font-weight:700; color:var(--green); }
   .apm .fh input[type=radio]{ width:16px; height:16px; min-height:0; -webkit-appearance:auto; appearance:auto; }
   .apm input[type=date]{ font-size:13px; padding:5px 8px; min-height:34px; margin-top:6px; }
@@ -333,6 +334,7 @@ function renderApDetail(){
   const head = reqs.map(r => {
     const sel = c.chosen_firm_id === r.firm_id;
     return `<th class="f ${sel ? 'chosen' : ''}"><div class="fh"><b>${esc(apFirmName(r.firm_id))}</b>${can ? `<label><input type="radio" name="apChosen" value="${r.firm_id}" ${sel ? 'checked' : ''} data-act="choose"/> 채택</label>` : sel ? '<label>✔ 채택</label>' : ''}</div>
+      ${(() => { const f = apFirms.find(x => x.id === r.firm_id); return f && f.phone ? `<a class="ftel" href="tel:${esc(f.phone.replace(/[^0-9+]/g, ''))}" title="전화 걸기">📞 ${esc(f.phone)}</a>` : ''; })()}
       <input type="date" class="rcv" data-r="${r.id}" value="${esc(r.received_at || '')}" ${can ? '' : 'disabled'} title="가격 수령일"/>
       ${(() => { const sm = apReqSum(r, props); return sm.mode === 'items' && !sm.done ? `<div class="apwarn">⚠ 미입력 ${esc(sm.miss.join(', '))}번</div>` : ''; })()}
       ${can && props.length > 1 ? `<button class="btn small" data-act="bundle" data-r="${r.id}" style="margin-top:6px;width:100%" title="이 평가기관이 여러 물건의 가격을 한 번에 불러준 경우">🔗 물건 묶기${apUnits(props, r.bundles).some(u => u.group) ? ' (' + apUnits(props, r.bundles).filter(u => u.group).length + ')' : ''}</button>` : ''}</th>`;
