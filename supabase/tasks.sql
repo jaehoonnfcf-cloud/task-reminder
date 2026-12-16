@@ -1150,3 +1150,32 @@ create policy dq_upd on public.delinq_changes for update to authenticated using 
 create policy dq_del on public.delinq_changes for delete to authenticated using (has_perf());
 grant select, insert, update, delete on public.delinq_changes to authenticated;
 alter publication supabase_realtime add table public.delinq_changes;
+
+-- 현황판 신규대출 취급 현황을 주 단위 → 월 단위로: perf_orig_m(month = 그 달 1일). 본점·지점 × 신규 취급·상환의 건수(건)·금액(백만원).
+--  건수는 모르면 비워 둘 수 있다(null). 금액은 0 기본. 연 취급 목표는 그대로 perf_year.orig_hq_t·orig_br_t.
+--  조회는 팀원 전체, 입력·수정·삭제는 현황판 입력 권한(has_perf). 예전 주간 자료(perf_orig)는 남겨 두고, 주 시작일(월요일)이 속한 달로 합쳐 한 번 옮긴다(건수 없음).
+create table if not exists public.perf_orig_m (
+  month date primary key check (extract(day from month) = 1),
+  hq_n int check (hq_n is null or hq_n >= 0),
+  hq_amt bigint not null default 0 check (hq_amt >= 0),
+  hq_rn int check (hq_rn is null or hq_rn >= 0),
+  hq_ramt bigint not null default 0 check (hq_ramt >= 0),
+  br_n int check (br_n is null or br_n >= 0),
+  br_amt bigint not null default 0 check (br_amt >= 0),
+  br_rn int check (br_rn is null or br_rn >= 0),
+  br_ramt bigint not null default 0 check (br_ramt >= 0),
+  memo text check (memo is null or char_length(memo) <= 200),
+  updated_by text, updated_at timestamptz not null default now()
+);
+alter table public.perf_orig_m enable row level security;
+create policy pom_sel on public.perf_orig_m for select to authenticated using (is_member());
+create policy pom_ins on public.perf_orig_m for insert to authenticated with check (has_perf());
+create policy pom_upd on public.perf_orig_m for update to authenticated using (has_perf()) with check (has_perf());
+create policy pom_del on public.perf_orig_m for delete to authenticated using (has_perf());
+grant select, insert, update, delete on public.perf_orig_m to authenticated;
+grant select on public.perf_orig_m to service_role;
+alter publication supabase_realtime add table public.perf_orig_m;
+insert into public.perf_orig_m (month, hq_amt, br_amt, memo, updated_by, updated_at)
+  select date_trunc('month', week_start)::date, sum(hq), sum(br), '주간 집계에서 옮김', 'migration', now()
+    from public.perf_orig group by 1
+  on conflict (month) do nothing;
