@@ -1,4 +1,4 @@
-// 달력(주요일정) — 일~토 2주. 같은 코드로 두 개를 만든다.
+// 달력(주요일정) — 일~토 2주. ◀ ▶ 로 2주씩 넘겨 보고 '이번 주'로 돌아온다. 같은 코드로 두 개를 만든다.
 //  · 조합일정(#cal, calendar_events): 여신·수신/기타 화면 맨 위. 관리자만 등록/수정/삭제, 팀원은 보기만.
 //  · 개인일정(#pcal, personal_events): 개인업무 화면 맨 위. 본인만 보고 본인만 등록/수정/삭제 (조합 공휴일은 같이 보임).
 // index.html 의 전역(sb, $, esc, me, isAdmin, kstToday, toast)을 함께 쓴다.
@@ -28,6 +28,10 @@ const CAL_DOW = ['일', '월', '화', '수', '목', '금', '토'];
   .calc.adm .cev:hover{ text-decoration:underline; }
   .calnone{ display:none; color:var(--muted); font-size:13px; padding:10px 2px 0; }
   .calrow2{ margin-top:8px; }
+  .calnav{ display:inline-flex; align-items:center; background:#f1f3f7; border-radius:99px; padding:3px; }
+  .calnav button{ border:0; background:transparent; min-width:32px; height:30px; padding:0 8px; border-radius:99px; font:inherit; font-size:13px; font-weight:800; color:#44546f; cursor:pointer; white-space:nowrap; }
+  .calnav button:hover{ background:#fff; }
+  .calrng{ font-size:13px; font-weight:700; color:#44546f; white-space:nowrap; } .calrng.off{ color:var(--accent); }
   @media (max-width:760px){
     .calcard{ padding:14px; border-radius:20px; }
     .calh .muted{ display:none; }
@@ -40,15 +44,15 @@ const CAL_DOW = ['일', '월', '화', '수', '목', '금', '토'];
   document.head.appendChild(st);
 })();
 
-// 이번 주 일요일부터 14일
-function calDays(){
-  const t = new Date(kstToday() + 'T12:00:00Z'), start = new Date(t.getTime() - t.getUTCDay() * 864e5);
+// 이번 주 일요일부터 14일 (off = 2주 단위로 앞/뒤로 넘긴 횟수, 0이면 이번 주·다음 주)
+function calDays(off = 0){
+  const t = new Date(kstToday() + 'T12:00:00Z'), start = new Date(t.getTime() - (t.getUTCDay() - off * 14) * 864e5);
   return Array.from({ length: 14 }, (_, i) => { const d = new Date(start.getTime() + i * 864e5); return { iso: d.toISOString().slice(0, 10), m: d.getUTCMonth() + 1, d: d.getUTCDate(), dow: d.getUTCDay() }; });
 }
 const calOn = (e, iso) => e.start_date <= iso && (e.end_date || e.start_date) >= iso;
 
 function makeCal(cfg){
-  const p = cfg.p, S = { events: [], editId: null, timer: null };
+  const p = cfg.p, S = { events: [], editId: null, timer: null, off: 0 };
   const colors = { ...CAL_KINDS, ...cfg.kinds };
   const I = (x) => $(p + x);
   let fold = (() => { try { return localStorage.getItem(cfg.foldKey) === '1'; } catch (e) { return false; } })();
@@ -58,11 +62,13 @@ function makeCal(cfg){
   I('Ov').addEventListener('click', (e) => { if (e.target === I('Ov')) close(); });
 
   async function load(){
-    const days = calDays(), first = days[0].iso, last = days[13].iso;
+    const off = S.off, days = calDays(off), last = days[13].iso;
+    const cur = calDays()[0].iso, first = days[0].iso < cur ? days[0].iso : cur;   // 이번 주는 항상 포함 (실적 화면이 공휴일 판단에 씀)
     const back = new Date(new Date(first + 'T12:00:00Z').getTime() - 60 * 864e5).toISOString().slice(0, 10);   // 며칠씩 이어지는 일정까지 포함
     const q = (table) => sb.from(table).select('*').gte('start_date', back).lte('start_date', last).order('start_date').order('event_time', { nullsFirst: true }).order('id');
     const [r, h] = await Promise.all([q(cfg.table), cfg.holidays ? q('calendar_events').eq('kind', '공휴일') : Promise.resolve({ data: [] })]);
     if (r.error){ console.warn(cfg.title + ' 불러오기 실패', r.error.message); return; }
+    if (off !== S.off) return;   // 불러오는 사이에 다른 주로 넘겼으면 버린다
     const hol = (h.data || []).map(e => ({ ...e, _ro: true }));
     S.events = [...(r.data || []), ...hol].filter(e => (e.end_date || e.start_date) >= first);
     render();
@@ -79,7 +85,9 @@ function makeCal(cfg){
   }
   function render(){
     const el = I(''); if (!el) return;
-    const adm = cfg.canEdit(), days = calDays(), today = kstToday();
+    const adm = cfg.canEdit(), days = calDays(S.off), today = kstToday();
+    const md = (dd) => `${dd.m}. ${dd.d}`;
+    const rng = S.off === 0 ? '이번 주 · 다음 주' : `${md(days[0])} ~ ${md(days[13])}`;
     const cell = (dd) => {
       const evs = S.events.filter(e => calOn(e, dd.iso)).sort((a, b) => String(a.event_time || '').localeCompare(String(b.event_time || '')) || (a._ro ? 1 : 0) - (b._ro ? 1 : 0) || a.id - b.id);
       return `<div class="calc dow${dd.dow} ${evs.some(e => e.kind === '공휴일') ? 'hol' : ''} ${dd.iso === today ? 'today' : ''} ${evs.length ? '' : 'empty'} ${adm ? 'adm' : ''}" data-d="${dd.iso}">
@@ -88,10 +96,13 @@ function makeCal(cfg){
     };
     const none = !days.some(dd => S.events.some(e => calOn(e, dd.iso)));
     el.innerHTML = `<div class="calcard">
-      <div class="calh"><b>${cfg.icon} ${cfg.title}</b><span class="muted">이번 주 · 다음 주</span><span class="sp"></span>
+      <div class="calh"><b>${cfg.icon} ${cfg.title}</b><span class="calnav"><button id="${p}Prev" title="이전 2주" aria-label="이전 2주">◀</button>${S.off ? `<button id="${p}Now" title="이번 주로 돌아가기">이번 주</button>` : ''}<button id="${p}Next" title="다음 2주" aria-label="다음 2주">▶</button></span><span class="calrng ${S.off ? 'off' : ''}">${rng}</span><span class="sp"></span>
         ${adm ? `<button class="btn small primary" id="${p}Add">＋ 일정 추가</button>` : ''}
         <button class="btn small" id="${p}Fold">${fold ? '펼치기 ▾' : '접기 ▴'}</button></div>
-      ${fold ? '' : `<div class="calgrid">${days.map(cell).join('')}</div>${none ? '<div class="calnone">이번 주·다음 주 등록된 일정이 없어요.</div>' : ''}`}</div>`;
+      ${fold ? '' : `<div class="calgrid">${days.map(cell).join('')}</div>${none ? `<div class="calnone">${S.off ? '이 기간에' : '이번 주·다음 주'} 등록된 일정이 없어요.</div>` : ''}`}</div>`;
+    const go = (o) => { S.off = o; if (fold){ fold = false; try { localStorage.setItem(cfg.foldKey, '0'); } catch (e) {} } render(); load(); };
+    I('Prev').onclick = () => go(S.off - 1); I('Next').onclick = () => go(S.off + 1);
+    if (S.off) I('Now').onclick = () => go(0);
     I('Fold').onclick = () => { fold = !fold; try { localStorage.setItem(cfg.foldKey, fold ? '1' : '0'); } catch (e) {} render(); };
     if (adm){
       I('Add').onclick = () => open(null, today);
