@@ -1179,3 +1179,9 @@ insert into public.perf_orig_m (month, hq_amt, br_amt, memo, updated_by, updated
   select date_trunc('month', week_start)::date, sum(hq), sum(br), '주간 집계에서 옮김', 'migration', now()
     from public.perf_orig group by 1
   on conflict (month) do nothing;
+
+-- 신규대출 취급 현황: 월말 여신잔액(백만원). 실제 상환액 = 신규 취급액 + 전월말 잔액 − 월말잔액 으로 화면이 계산한다.
+--  hq_ramt·br_ramt 는 엑셀 상환 집계의 '상환된 대출의 취급금액'(참고용)으로 남긴다. 전년말 잔액은 전년 12월 줄에 잔액만 입력.
+alter table public.perf_orig_m
+  add column if not exists hq_bal bigint check (hq_bal is null or hq_bal >= 0),
+  add column if not exists br_bal bigint check (br_bal is null or br_bal >= 0);
