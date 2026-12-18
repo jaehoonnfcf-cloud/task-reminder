@@ -1185,3 +1185,6 @@ insert into public.perf_orig_m (month, hq_amt, br_amt, memo, updated_by, updated
 alter table public.perf_orig_m
   add column if not exists hq_bal bigint check (hq_bal is null or hq_bal >= 0),
   add column if not exists br_bal bigint check (br_bal is null or br_bal >= 0);
+
+-- 감정평가 가격 입력표의 평가기관 순서: 건마다 ◀ ▶ 로 직접 정함 (null 이면 평가기관 기본 순서). 보고서·의뢰서도 같은 순서
+alter table public.appraisal_requests add column if not exists sort_order smallint;

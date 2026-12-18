@@ -79,6 +79,10 @@ const apM2Py = (m2) => { const p = apPy(m2); return `${Number(m2).toLocaleString
   .apm .fh{ display:flex; align-items:center; gap:6px; font-size:15px; color:var(--ink); }
   .apm .ftel{ display:block; margin:2px 0 4px; font-size:13px; font-weight:600; color:var(--ink); text-decoration:none; white-space:nowrap; } .apm .ftel:hover{ text-decoration:underline; }
   .apm .fh label{ display:inline-flex; align-items:center; gap:4px; margin:0; font-size:12.5px; font-weight:700; color:var(--green); }
+  .apm .fmv{ margin-left:auto; display:inline-flex; gap:2px; }
+  .apm .fmv button{ width:26px; height:26px; min-height:0; padding:0; border:0; border-radius:8px; background:#fff; color:#5a6172; font-size:10px; cursor:pointer; box-shadow:0 0 0 1px var(--line) inset; }
+  .apm .fmv button:hover:not(:disabled){ background:var(--accent-soft); color:var(--accent); }
+  .apm .fmv button:disabled{ opacity:.3; cursor:default; }
   .apm .fh input[type=radio]{ width:16px; height:16px; min-height:0; -webkit-appearance:auto; appearance:auto; }
   .apm input[type=date]{ font-size:13px; padding:5px 8px; min-height:34px; margin-top:6px; }
   .apblock{ border:0; border-radius:20px; padding:14px 16px; margin-bottom:12px; background:var(--field); }
@@ -136,7 +140,15 @@ const apM2Py = (m2) => { const p = apPy(m2); return `${Number(m2).toLocaleString
 // ---------- 데이터 ----------
 const apProps = (c) => [...(c.appraisal_properties || [])].sort((a, b) => a.seq - b.seq);
 const apFirmName = (id) => (apFirms.find(f => f.id === id) || {}).name || '?';
-const apReqs = (c) => [...(c.appraisal_requests || [])].sort((a, b) => ((apFirms.find(f => f.id === a.firm_id) || {}).sort || 0) - ((apFirms.find(f => f.id === b.firm_id) || {}).sort || 0));
+// 기관 순서: 건마다 직접 정한 순서(sort_order)가 우선, 없으면 평가기관 기본 순서
+const apFirmSort = (r) => (apFirms.find(f => f.id === r.firm_id) || {}).sort || 0;
+const apReqs = (c) => [...(c.appraisal_requests || [])].sort((a, b) => {
+  const ao = a.sort_order ?? null, bo = b.sort_order ?? null;
+  if (ao !== null && bo !== null && ao !== bo) return ao - bo;
+  if (ao !== null && bo === null) return -1;
+  if (ao === null && bo !== null) return 1;
+  return apFirmSort(a) - apFirmSort(b) || a.id - b.id;
+});
 // 평가기관이 가격을 한 번에 불러준 물건들(의뢰별 bundles: [[물건id, 물건id], …])을 하나의 '단위'로 본다. 가격은 묶음의 첫 물건(key)에 저장한다.
 function apUnits(props, bundles){
   const ids = new Set(props.map(p => p.id)), inB = new Map(), out = [];
@@ -319,6 +331,20 @@ async function apSendComment(){
   await loadAppraisal();
   const w = $('apCmtWrap'); if (w) w.scrollIntoView({ block: 'nearest' });
 }
+// 가격 입력표의 평가기관 순서를 좌우로 옮긴다 (이 건에만 적용, 바로 저장)
+async function apMoveFirm(rid, dir){
+  const c = apCases.find(x => x.id === apOpenId); if (!c) return;
+  const reqs = apReqs(c), i = reqs.findIndex(r => r.id === rid), j = i + dir;
+  if (i < 0 || j < 0 || j >= reqs.length) return;
+  [reqs[i], reqs[j]] = [reqs[j], reqs[i]];
+  const prev = new Map(reqs.map(r => [r.id, r.sort_order ?? null]));
+  reqs.forEach((r, k) => { r.sort_order = k + 1; });
+  renderApDetail();   // 화면 먼저 바꾸고 (입력 중인 금액은 그대로 유지됨)
+  const ch = reqs.filter(r => prev.get(r.id) !== r.sort_order);
+  const res = await Promise.all(ch.map(r => sb.from('appraisal_requests').update({ sort_order: r.sort_order }).eq('id', r.id)));
+  const err = res.find(x => x.error);
+  if (err){ reqs.forEach(r => { r.sort_order = prev.get(r.id); }); renderApDetail(); alert('순서를 저장하지 못했어요: ' + err.error.message); }
+}
 function apOpenDetail(id){ apOpenId = id; apCmtEdit = null; renderApDetail(); $('apDetailOv').style.display = 'block'; document.body.style.overflow = 'hidden'; }
 function apCloseDetail(){ apOpenId = null; $('apDetailOv').style.display = 'none'; document.body.style.overflow = $('apFormOv').style.display === 'block' ? 'hidden' : ''; }
 function renderApDetail(){
@@ -331,9 +357,10 @@ function renderApDetail(){
   const draft = [...$('apDetailPanel').querySelectorAll('[data-k]')].filter(i => i.value !== i.dataset.orig).map(i => [i.dataset.k, i.value]);
   const unit = (p) => p.kind === '토지' ? '토지' : p.kind === '건물' ? '연면적' : '전용';
   const propRows = props.map((p, i) => `<tr><td>${i + 1}</td><td>${esc(p.kind)}</td><td>${esc(p.address)}${p.owner ? `<div class="muted">소유자 ${esc(p.owner)}</div>` : ''}${p.detail ? `<div class="muted">${esc(p.detail)}</div>` : ''}</td><td>${esc(p.jimok || '-')}</td><td style="text-align:right">${p.kind === '건물' ? `대지 ${p.land_area !== null && p.land_area !== undefined ? apM2Py(p.land_area) : '-'}<div>건물 ${p.area !== null ? apM2Py(p.area) : '-'}</div>` : `${p.area !== null ? apM2Py(p.area) : '-'}<div class="muted">${unit(p)}</div>`}</td></tr>`).join('');
-  const head = reqs.map(r => {
+  const head = reqs.map((r, ri) => {
     const sel = c.chosen_firm_id === r.firm_id;
-    return `<th class="f ${sel ? 'chosen' : ''}"><div class="fh"><b>${esc(apFirmName(r.firm_id))}</b>${can ? `<label><input type="radio" name="apChosen" value="${r.firm_id}" ${sel ? 'checked' : ''} data-act="choose"/> 채택</label>` : sel ? '<label>✔ 채택</label>' : ''}</div>
+    const mv = can && reqs.length > 1 ? `<span class="fmv"><button type="button" data-act="fmove" data-r="${r.id}" data-d="-1" ${ri === 0 ? 'disabled' : ''} title="왼쪽으로" aria-label="${esc(apFirmName(r.firm_id))} 왼쪽으로 이동">◀</button><button type="button" data-act="fmove" data-r="${r.id}" data-d="1" ${ri === reqs.length - 1 ? 'disabled' : ''} title="오른쪽으로" aria-label="${esc(apFirmName(r.firm_id))} 오른쪽으로 이동">▶</button></span>` : '';
+    return `<th class="f ${sel ? 'chosen' : ''}"><div class="fh"><b>${esc(apFirmName(r.firm_id))}</b>${can ? `<label><input type="radio" name="apChosen" value="${r.firm_id}" ${sel ? 'checked' : ''} data-act="choose"/> 채택</label>` : sel ? '<label>✔ 채택</label>' : ''}${mv}</div>
       ${(() => { const f = apFirms.find(x => x.id === r.firm_id); return f && f.phone ? `<a class="ftel" href="tel:${esc(f.phone.replace(/[^0-9+]/g, ''))}" title="전화 걸기">📞 ${esc(f.phone)}</a>` : ''; })()}
       <input type="date" class="rcv" data-r="${r.id}" value="${esc(r.received_at || '')}" ${can ? '' : 'disabled'} title="가격 수령일"/>
       ${(() => { const sm = apReqSum(r, props); return sm.mode === 'items' && !sm.done ? `<div class="apwarn">⚠ 미입력 ${esc(sm.miss.join(', '))}번</div>` : ''; })()}
@@ -418,6 +445,7 @@ $('apDetailPanel').addEventListener('click', async (e) => {
   if (e.target.closest('[data-act=cmtcancel]')){ apCmtEdit = null; return renderApDetail(); }
   const cs = e.target.closest('[data-act=cmtsave]'); if (cs) return apSaveCommentEdit(+cs.dataset.cid);
   if (e.target.closest('[data-act=cmtsend]')) return apSendComment();
+  const fm = e.target.closest('[data-act=fmove]'); if (fm) return apMoveFirm(+fm.dataset.r, +fm.dataset.d);
   const b = e.target.closest('[data-act]'); if (!b || b.tagName === 'INPUT') return;
   const c = apCases.find(x => x.id === apOpenId); if (!c) return;
   const act = b.dataset.act;
